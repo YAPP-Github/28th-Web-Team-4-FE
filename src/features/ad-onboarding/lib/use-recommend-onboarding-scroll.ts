@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { useReducedMotion } from 'motion/react';
 
 import { useOnboardingBottomSpacerHeight } from './use-onboarding-bottom-spacer-height';
+import { useOnboardingVisualViewport } from './use-onboarding-visual-viewport';
 
 export type RecommendOnboardingScroll = {
   activeStepRef: RefObject<HTMLDivElement | null>;
@@ -14,7 +15,7 @@ export type RecommendOnboardingScroll = {
   scrollToLatestAnswer: () => void;
 };
 
-const ONBOARDING_BOTTOM_INSET = 24;
+const ONBOARDING_PADDING_BLOCK = 24;
 
 export function useRecommendOnboardingScroll(
   scrollContainerRef: RefObject<HTMLElement | null>,
@@ -24,12 +25,14 @@ export function useRecommendOnboardingScroll(
   const contentEndRef = useRef<HTMLDivElement>(null);
   const scrollFrameRef = useRef<number | null>(null);
   const shouldReduceMotion = useReducedMotion();
+  const keyboardInset = useOnboardingVisualViewport(scrollContainerRef, activeStepRef);
   const bottomSpacerHeight = useOnboardingBottomSpacerHeight({
     scrollContainerRef,
     activeStepRef,
     latestAnswerRef,
     contentEndRef,
-    bottomInset: ONBOARDING_BOTTOM_INSET,
+    paddingBlock: ONBOARDING_PADDING_BLOCK,
+    keyboardInset,
   });
 
   const scheduleScrollToElement = useCallback(

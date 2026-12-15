@@ -9,7 +9,8 @@ export type UseOnboardingBottomSpacerHeightOptions = {
   activeStepRef: RefObject<HTMLDivElement | null>;
   latestAnswerRef: RefObject<HTMLDivElement | null>;
   contentEndRef: RefObject<HTMLDivElement | null>;
-  bottomInset: number;
+  paddingBlock: number;
+  keyboardInset: number;
 };
 
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -19,7 +20,8 @@ export function useOnboardingBottomSpacerHeight({
   activeStepRef,
   latestAnswerRef,
   contentEndRef,
-  bottomInset,
+  paddingBlock,
+  keyboardInset,
 }: UseOnboardingBottomSpacerHeightOptions): number {
   const [bottomSpacerHeight, setBottomSpacerHeight] = useState(0);
   const updateBottomSpacerHeight = useCallback((): void => {
@@ -28,13 +30,13 @@ export function useOnboardingBottomSpacerHeight({
       activeStep: activeStepRef.current,
       latestAnswer: latestAnswerRef.current,
       contentEnd: contentEndRef.current,
-      bottomInset,
+      paddingBlock,
     });
 
     setBottomSpacerHeight((currentHeight) =>
       currentHeight === nextSpacerHeight ? currentHeight : nextSpacerHeight,
     );
-  }, [activeStepRef, bottomInset, contentEndRef, latestAnswerRef, scrollContainerRef]);
+  }, [activeStepRef, paddingBlock, contentEndRef, latestAnswerRef, scrollContainerRef]);
 
   useResizeObserver(
     [scrollContainerRef, activeStepRef, latestAnswerRef, contentEndRef],
@@ -45,7 +47,8 @@ export function useOnboardingBottomSpacerHeight({
     updateBottomSpacerHeight();
   });
 
-  return bottomSpacerHeight;
+  // 기존 질문 정렬용 여백을 재사용하고 키보드에 가리는 만큼만 확보한다.
+  return Math.max(bottomSpacerHeight, keyboardInset);
 }
 
 type GetOnboardingBottomSpacerHeightOptions = {
@@ -53,7 +56,7 @@ type GetOnboardingBottomSpacerHeightOptions = {
   activeStep: HTMLDivElement | null;
   latestAnswer: HTMLDivElement | null;
   contentEnd: HTMLDivElement | null;
-  bottomInset: number;
+  paddingBlock: number;
 };
 
 function getOnboardingBottomSpacerHeight({
@@ -61,7 +64,7 @@ function getOnboardingBottomSpacerHeight({
   activeStep,
   latestAnswer,
   contentEnd,
-  bottomInset,
+  paddingBlock,
 }: GetOnboardingBottomSpacerHeightOptions): number {
   if (!scrollContainer || !activeStep) {
     return 0;
@@ -73,5 +76,7 @@ function getOnboardingBottomSpacerHeight({
   const endRect = endElement.getBoundingClientRect();
   const visibleContentHeight = Math.max(0, endRect.bottom - targetRect.top);
 
-  return Math.ceil(Math.max(0, scrollContainer.clientHeight - visibleContentHeight - bottomInset));
+  return Math.ceil(
+    Math.max(0, scrollContainer.clientHeight - visibleContentHeight - 2 * paddingBlock),
+  );
 }
