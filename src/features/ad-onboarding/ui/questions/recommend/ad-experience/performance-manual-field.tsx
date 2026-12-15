@@ -11,7 +11,7 @@ import { useController, useFormContext, type FieldPath } from 'react-hook-form';
 import type { RecommendOnboardingDraft } from '@/features/ad-onboarding/model/onboarding-draft';
 import type { ManualPerformanceChannel } from '@/features/ad-onboarding/model/recommend-onboarding-options';
 import { cn } from '@/shared/ui/cn';
-import { HStack } from '@/shared/ui/layout/h-stack';
+import { Grid } from '@/shared/ui/layout/grid';
 import { Stack } from '@/shared/ui/layout/stack';
 import { Text } from '@/shared/ui/text';
 
@@ -114,7 +114,7 @@ export function NumericPerformanceInput({
       <Text variant="body-sm" className="text-text-medium">
         {label}
       </Text>
-      <HStack className="bg-surface-low gap-006 px-014 h-[38px] rounded-[var(--radius-s)]">
+      <Grid className="bg-surface-low gap-006 px-014 h-[38px] auto-cols-max grid-flow-col grid-cols-1 items-center overflow-clip rounded-[var(--radius-s)]">
         <BaseInput
           ref={field.ref}
           value={formatNumber(value)}
@@ -124,14 +124,14 @@ export function NumericPerformanceInput({
           inputMode="numeric"
           aria-label={label}
           placeholder={placeholder}
-          className="typo-body-sm text-text-highest placeholder:text-text-low min-w-0 flex-1 bg-transparent outline-none"
+          className="typo-body-sm text-text-highest placeholder:text-text-low min-w-0 bg-transparent outline-none"
         />
         {rightAddon ? (
-          <Text variant="body-sm" className="text-text-low shrink-0">
+          <Text variant="body-sm" className="text-text-low">
             {rightAddon}
           </Text>
         ) : null}
-      </HStack>
+      </Grid>
     </Stack>
   );
 }

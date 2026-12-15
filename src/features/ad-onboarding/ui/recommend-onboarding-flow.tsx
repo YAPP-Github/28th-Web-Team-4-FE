@@ -39,6 +39,8 @@ export type RecommendOnboardingFlowProps = {
   onComplete: (answer: RecommendOnboardingAnswer) => void;
 };
 
+const ACTIVE_STEP_CLASS_NAME =
+  'scroll-mt-[12px] supports-[-webkit-touch-callout:none]:onboarding-inputs';
 const LAST_RECOMMEND_ONBOARDING_STEP_INDEX = RECOMMEND_ONBOARDING_STEP_ID_LIST.length - 1;
 const SERVICE_TYPE_STEP_INDEX = RECOMMEND_ONBOARDING_STEP_ID_LIST.indexOf('service-type');
 const AD_GOAL_STEP_INDEX = RECOMMEND_ONBOARDING_STEP_ID_LIST.indexOf('ad-goal');
@@ -256,7 +258,7 @@ function RecommendOnboardingFlowContent({
                     contentEndRef.current = element;
                   }
                 }}
-                className="scroll-mt-[12px]"
+                className={ACTIVE_STEP_CLASS_NAME}
               >
                 <RecommendOnboardingStepContent
                   stepId={currentStepId}
@@ -307,7 +309,7 @@ function RecommendOnboardingFlowContent({
           activeStepRef.current = element;
           contentEndRef.current = element;
         }}
-        className="scroll-mt-[12px]"
+        className={ACTIVE_STEP_CLASS_NAME}
       >
         <RecommendOnboardingStepContent
           stepId={currentStepId}
@@ -326,13 +328,7 @@ function RecommendOnboardingFlowContent({
  * @param props.height 계산된 spacer 높이
  */
 function OnboardingBottomSpacer({ height }: { height: number }): JSX.Element {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none shrink-0"
-      style={{ height: Math.max(0, height - 24) }}
-    />
-  );
+  return <div aria-hidden className="pointer-events-none shrink-0" style={{ height }} />;
 }
 
 type RecommendOnboardingAnswerBubbleProps = {
