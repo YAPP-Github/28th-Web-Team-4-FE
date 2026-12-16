@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { ChannelSelectionScreen } from '@/features/channel-selection';
 import { Stack } from '@/shared/ui/layout/stack';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 
 function createSimulatorResultHref(
   channelIds: readonly string[],
@@ -36,6 +37,9 @@ export function SimulatorChannelSelectionPage({
   const handleComplete = (channelIds: readonly string[]): void => {
     const nextChannelIds = [...new Set([...existingChannelIds, ...channelIds])];
 
+    if (!isAddingChannel && nextChannelIds.length > 0) {
+      trackClientEvent('simulator_run_started', { selected_channel_count: nextChannelIds.length });
+    }
     router.push(createSimulatorResultHref(nextChannelIds, isAddingChannel));
   };
 

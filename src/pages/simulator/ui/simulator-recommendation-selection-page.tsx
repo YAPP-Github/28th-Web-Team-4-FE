@@ -366,6 +366,7 @@ export function SimulatorRecommendationSelectionPage({
       searchParams.append('channelIds', channelId);
     }
 
+    trackClientEvent('simulation_recommendation_import', { channel_count: channelIds.length });
     trackClientEvent(ANALYTICS_EVENTS.simulatorRunStarted, {
       selected_channel_count: channelIds.length,
     });

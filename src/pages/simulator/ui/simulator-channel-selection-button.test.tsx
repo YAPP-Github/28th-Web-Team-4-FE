@@ -5,6 +5,11 @@ import type { SimulationResponse } from '@/shared/api/generated';
 
 import { SimulatorChannelSelectionButton } from './simulator-channel-selection-button';
 
+const trackMock = vi.hoisted(() =>
+  vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
+);
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
+
 const SELECTED_CHANNEL_IDS = ['channel-a', 'channel-b', 'channel-c'] as const;
 const onSimulationResultMock = vi.fn<(result: SimulationResponse) => void>();
 const onChannelRemoveMock = vi.fn<(channelId: string) => void>();
@@ -44,6 +49,7 @@ function renderSimulatorChannelSelectionButton(
 
 describe('SimulatorChannelSelectionButton', () => {
   beforeEach(() => {
+    trackMock.mockReset();
     onSimulationResultMock.mockReset();
     onChannelRemoveMock.mockReset();
     estimateMutationFnMock.mockReset();
@@ -124,6 +130,10 @@ describe('SimulatorChannelSelectionButton', () => {
 
     expect(slider).toHaveAttribute('aria-valuetext', '20만 원');
     expect(screen.getByText('20만 원')).toBeVisible();
+    expect(trackMock).toHaveBeenCalledWith('simulation_budget_update', {
+      budget_scope: 'total',
+      budget_bucket: 'under_500k',
+    });
   });
 
   it('광고 집행 기간을 선택하면 선택 상태와 적용하기 버튼을 보여준다', async () => {
@@ -196,6 +206,20 @@ describe('SimulatorChannelSelectionButton', () => {
     expect(onSimulationResultMock).toHaveBeenCalledWith(
       expect.objectContaining({ totalBudgetWon: 100_000 }),
     );
+    expect(trackMock).toHaveBeenCalledWith('simulation_filter_open', {});
+    expect(trackMock).toHaveBeenCalledWith('simulation_duration_select', { period: 'W2_3' });
+    expect(trackMock).toHaveBeenCalledWith('budget_simulation_start', {
+      budget_bucket: 'under_500k',
+      period: 'W2_3',
+      channel_count: 3,
+    });
+    expect(trackMock).toHaveBeenCalledWith('budget_simulation_complete', {
+      budget_bucket: 'under_500k',
+      period: 'W2_3',
+      channel_count: 3,
+      executable_channel_count: 0,
+      has_shortfall: false,
+    });
   });
 
   it('적용하기를 누르면 선택 채널과 필터 값을 API 요청으로 변환한다', async () => {
@@ -224,6 +248,36 @@ describe('SimulatorChannelSelectionButton', () => {
     });
   });
 
+  it('계산 중 중복 요청을 막고 재계산은 별도 시작으로 기록한다', async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (value: unknown) => void;
+    estimateMutationFnMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFirst = resolve;
+      }),
+    );
+    renderSimulatorChannelSelectionButton();
+    await user.click(screen.getByRole('button', { name: '필터 조정하기' }));
+    await user.click(screen.getByRole('button', { name: '2~3주' }));
+    const apply = screen.getByRole('button', { name: '적용하기' });
+    await user.dblClick(apply);
+    expect(estimateMutationFnMock).toHaveBeenCalledTimes(1);
+    expect(
+      trackMock.mock.calls.filter(([name]) => name === 'budget_simulation_start'),
+    ).toHaveLength(1);
+    resolveFirst({ data: { executableChannelCount: 0, items: [] } });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: '필터' })).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: '필터 조정하기' }));
+    await user.click(screen.getByRole('button', { name: '1개월' }));
+    await user.click(screen.getByRole('button', { name: '적용하기' }));
+    await waitFor(() => expect(estimateMutationFnMock).toHaveBeenCalledTimes(2));
+    expect(
+      trackMock.mock.calls.filter(([name]) => name === 'budget_simulation_start'),
+    ).toHaveLength(2);
+  });
+
   it('API 요청이 실패하면 필터 패널을 유지하고 오류를 보여준다', async () => {
     const user = userEvent.setup();
     estimateMutationFnMock.mockRejectedValueOnce(new Error('request failed'));
@@ -237,5 +291,12 @@ describe('SimulatorChannelSelectionButton', () => {
       '시뮬레이션 결과를 불러오지 못했어요',
     );
     expect(screen.getByRole('dialog', { name: '필터' })).toBeVisible();
+    expect(trackMock).toHaveBeenCalledWith('budget_simulation_fail', {
+      budget_bucket: 'under_500k',
+      period: 'W2_3',
+      channel_count: 3,
+      error_code: 'unknown',
+    });
+    expect(trackMock).not.toHaveBeenCalledWith('budget_simulation_complete', expect.anything());
   });
 });

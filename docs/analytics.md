@@ -196,3 +196,9 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - `saved_result_open`: 저장 결과 상세 링크를 활성화할 때 `result_type`을 기록한다. 링크의 prefetch는 기록하지 않는다.
 - `saved_result_list_expand`: 마이페이지의 더보기 링크를 활성화할 때 기록한다. 현재 링크는 추천 목록을 열므로 `result_type`은 `recommendation`이다.
 - `saved_result_view`: 저장된 추천·비교·시뮬레이션 상세의 데이터가 정상 렌더링된 뒤 한 번 기록한다. 같은 화면에서 재조회하거나 오류에서 복구해도 중복 기록하지 않는다. 사용자나 결과 ID, 제목, 서비스명은 분석 속성에 포함하지 않는다. 채널 개수는 `channel_count`만 기록한다. 정상 렌더링 기준이므로 화면 가시 영역이나 가림 여부를 판정하지 않는다.
+
+### 예산 시뮬레이션 계측 (CHA-207)
+
+직접 채널 선택과 추천 결과 가져오기는 선택 완료 시 `simulator_run_started`를 전송하며 추천 가져오기에만 `simulation_recommendation_import`를 추가한다. 기존 시뮬레이션에서 채널을 추가할 때는 새 시작으로 세지 않는다.
+
+필터 열기와 기간 선택은 사용자의 명시적인 동작에서 기록한다. 예산은 슬라이더 조작 완료 시에만 구간으로 변환해 전송한다. 계산 요청 직전에 `budget_simulation_start`, 최종 성공 또는 실패에 각각 `budget_simulation_complete` 또는 `budget_simulation_fail`을 기록한다. 원 단위 금액과 오류 메시지는 전송하지 않는다. 구간은 0, 50만 원 미만, 50만 원 이상 200만 원 미만, 200만 원 이상 500만 원 미만, 500만 원 이상 1000만 원 이하, 1000만 원 초과다.
