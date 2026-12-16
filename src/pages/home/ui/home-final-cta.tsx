@@ -1,8 +1,7 @@
 'use client';
 
 import { type JSX } from 'react';
-import Link from 'next/link';
-import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import { Analytics } from '@/shared/lib/analytics/analytics';
 import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
@@ -187,16 +186,15 @@ export function HomeFinalCta(): JSX.Element {
               tone="stroke"
               nativeButton={false}
               render={
-                <Link
+                <Analytics.Link
                   href={RECOMMEND_HREF}
-                  onClick={() => {
-                    trackClientEvent('home_feature_selected', {
-                      feature: 'recommendation',
-                      placement: 'final_cta',
-                      service_name_prefilled: false,
-                    });
-                    markRecommendEntry();
+                  event="home_feature_selected"
+                  properties={{
+                    feature: 'recommendation',
+                    placement: 'final_cta',
+                    service_name_prefilled: false,
                   }}
+                  onClick={markRecommendEntry}
                 />
               }
               className="h-[52px] rounded-[12px] border-none bg-white px-[24px] text-[16px] font-semibold text-[var(--color-primitive-gray-800,#3F3F45)] shadow-none hover:not-data-disabled:bg-gray-50"

@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Analytics } from '@/shared/lib/analytics/analytics';
+import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import type { SimulationResponse } from '@/shared/api/generated';
 
 import { SimulatorChannelSelectionButton } from './simulator-channel-selection-button';
@@ -35,16 +37,22 @@ function renderSimulatorChannelSelectionButton(
   selectedChannelIds: readonly string[] = SELECTED_CHANNEL_IDS,
   initialFilterOpen = false,
 ) {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <SimulatorChannelSelectionButton
-        selectedChannelIds={selectedChannelIds}
-        initialFilterOpen={initialFilterOpen}
-        onSimulationResult={onSimulationResultMock}
-        onChannelRemove={onChannelRemoveMock}
-      />
+  const client = new QueryClient();
+  const capture = vi.fn<AnalyticsCapture>();
+  configureAnalyticsCapture(client, capture);
+  render(
+    <QueryClientProvider client={client}>
+      <Analytics.Screen name="simulation_result" isLoggedIn>
+        <SimulatorChannelSelectionButton
+          selectedChannelIds={selectedChannelIds}
+          initialFilterOpen={initialFilterOpen}
+          onSimulationResult={onSimulationResultMock}
+          onChannelRemove={onChannelRemoveMock}
+        />
+      </Analytics.Screen>
     </QueryClientProvider>,
   );
+  return capture;
 }
 
 describe('SimulatorChannelSelectionButton', () => {
@@ -67,19 +75,26 @@ describe('SimulatorChannelSelectionButton', () => {
 
   it('필터 조정 버튼을 누르면 좌측 필터 패널을 연다', async () => {
     const user = userEvent.setup();
-    renderSimulatorChannelSelectionButton();
+    const capture = renderSimulatorChannelSelectionButton();
 
     await user.click(screen.getByRole('button', { name: '필터 조정하기' }));
 
     expect(await screen.findByRole('dialog', { name: '필터' })).toBeVisible();
+    expect(capture).toHaveBeenCalledExactlyOnceWith({
+      name: 'simulation_filter_open',
+      properties: { screen: 'simulation_result', is_logged_in: true },
+    });
+    expect(trackMock).not.toHaveBeenCalled();
     expect(screen.getByText('총 광고 예산')).toBeVisible();
     expect(screen.getByText('매체별 예산 배분')).toBeVisible();
   });
 
   it('초기 필터 열림 상태를 유지한다', async () => {
-    renderSimulatorChannelSelectionButton(SELECTED_CHANNEL_IDS, true);
+    const capture = renderSimulatorChannelSelectionButton(SELECTED_CHANNEL_IDS, true);
 
     expect(await screen.findByRole('dialog', { name: '필터' })).toBeVisible();
+    expect(capture).not.toHaveBeenCalled();
+    expect(trackMock).not.toHaveBeenCalled();
   });
 
   it('필터 패널의 닫기 버튼을 누르면 패널을 닫는다', async () => {
@@ -206,7 +221,6 @@ describe('SimulatorChannelSelectionButton', () => {
     expect(onSimulationResultMock).toHaveBeenCalledWith(
       expect.objectContaining({ totalBudgetWon: 100_000 }),
     );
-    expect(trackMock).toHaveBeenCalledWith('simulation_filter_open', {});
     expect(trackMock).toHaveBeenCalledWith('simulation_duration_select', { period: 'W2_3' });
     expect(trackMock).toHaveBeenCalledWith('budget_simulation_start', {
       budget_bucket: 'under_500k',

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { Analytics } from '@/shared/lib/analytics/analytics';
 import { useAuthSession } from '@/features/auth/session';
 
 import { GoogleLinkSuccessToast } from './google-link-success-toast';
@@ -68,13 +69,15 @@ function AuthenticatedHomeContent() {
 }
 
 export function HomePage() {
-  const { isAuthenticated } = useAuthSession();
+  const { data, isAuthenticated } = useAuthSession();
 
   return (
     <Stack className="bg-surface-lowest flex-1 font-sans">
       <GoogleLinkSuccessToast />
       <Stack as="main">
-        {isAuthenticated ? <AuthenticatedHomeContent /> : <PublicHomeContent />}
+        <Analytics.Screen name="home" isLoggedIn={data?.authenticated}>
+          {isAuthenticated ? <AuthenticatedHomeContent /> : <PublicHomeContent />}
+        </Analytics.Screen>
       </Stack>
       <Footer />
     </Stack>

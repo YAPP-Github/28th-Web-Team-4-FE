@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setPostHogReady } from './posthog-ready';
-import { trackClientEvent } from './track-client';
+import { sendAnalyticsEvent, trackClientEvent } from './track-client';
 import { ANALYTICS_EVENTS } from './events';
 
 const { captureMock, getClientAnalyticsConfigMock, sendGAEventMock } = vi.hoisted(() => ({
@@ -45,6 +45,37 @@ describe('trackClientEvent', () => {
       debug: false,
       environment: 'staging',
     });
+  });
+
+  it('선언형 클릭은 화면 맥락을 포함해 PostHog에만 한 번씩 보낸다', () => {
+    sendAnalyticsEvent({
+      name: 'home_feature_selected',
+      properties: {
+        screen: 'home',
+        feature: 'recommendation',
+        placement: 'hero',
+        service_name_prefilled: false,
+      },
+    });
+    sendAnalyticsEvent({
+      name: 'saved_result_open',
+      properties: { screen: 'saved_results', result_type: 'comparison' },
+    });
+    sendAnalyticsEvent({
+      name: 'saved_result_list_expand',
+      properties: { screen: 'mypage', result_type: 'recommendation' },
+    });
+    sendAnalyticsEvent({
+      name: 'simulation_filter_open',
+      properties: { screen: 'simulation_result', is_logged_in: true },
+    });
+    expect(captureMock.mock.calls.map(([name, properties]) => [name, properties.screen])).toEqual([
+      ['home_feature_selected', 'home'],
+      ['saved_result_open', 'saved_results'],
+      ['saved_result_list_expand', 'mypage'],
+      ['simulation_filter_open', 'simulation_result'],
+    ]);
+    expect(sendGAEventMock).not.toHaveBeenCalled();
   });
 
   it('저장 의도와 요청 이벤트는 PostHog에만 보낸다', () => {

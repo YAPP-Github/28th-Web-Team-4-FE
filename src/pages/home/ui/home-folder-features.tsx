@@ -2,8 +2,7 @@
 
 import { useRef, useState, type JSX } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
-import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import { Analytics } from '@/shared/lib/analytics/analytics';
 import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
 import { ArrowRight } from 'lucide-react';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'motion/react';
@@ -125,17 +124,18 @@ const PROCESS_CARD_CROSSFADE_TRANSITION = {
 const FEATURE_OVERLAY_SCALE_CLASS =
   'scale-50 @min-[700px]:scale-[0.58] @min-[800px]:scale-[0.67] @min-[900px]:scale-75 @min-[1000px]:scale-[0.83] @min-[1100px]:scale-[0.92] @min-[1200px]:scale-100';
 
+function renderFeatureLink(feature: FolderFeatureItem) {
+  return (
+    <Analytics.Link
+      event="home_feature_selected"
+      properties={{ feature: feature.id, placement: 'folder', service_name_prefilled: false }}
+      href={feature.buttonHref}
+      onClick={feature.id === 'recommendation' ? markRecommendEntry : undefined}
+    />
+  );
+}
+
 export function HomeFolderFeatures(): JSX.Element {
-  const onFeatureClick = (feature: FolderFeatureItem['id']) => {
-    trackClientEvent('home_feature_selected', {
-      feature,
-      placement: 'folder',
-      service_name_prefilled: false,
-    });
-    if (feature === 'recommendation') {
-      markRecommendEntry();
-    }
-  };
   const containerRef = useRef<HTMLElement>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
   const [activeStep, setActiveStep] = useState<number>(0);
@@ -232,12 +232,7 @@ export function HomeFolderFeatures(): JSX.Element {
                 frame="button"
                 tone="stroke"
                 nativeButton={false}
-                render={
-                  <Link
-                    href={activeFeature.buttonHref}
-                    onClick={() => onFeatureClick(activeFeature.id)}
-                  />
-                }
+                render={renderFeatureLink(activeFeature)}
                 className="px-012 py-008 mt-[10px] h-9"
                 rightIcon={<ArrowRight aria-hidden className="size-[14px]" />}
               >
@@ -289,12 +284,7 @@ export function HomeFolderFeatures(): JSX.Element {
                     frame="button"
                     tone="stroke"
                     nativeButton={false}
-                    render={
-                      <Link
-                        href={FEATURE_FOLDERS[0].buttonHref}
-                        onClick={() => onFeatureClick(FEATURE_FOLDERS[0].id)}
-                      />
-                    }
+                    render={renderFeatureLink(FEATURE_FOLDERS[0])}
                     rightIcon={<ArrowRight aria-hidden className="size-[16px]" />}
                   >
                     {FEATURE_FOLDERS[0].buttonLabel}
@@ -342,12 +332,7 @@ export function HomeFolderFeatures(): JSX.Element {
                     frame="button"
                     tone="stroke"
                     nativeButton={false}
-                    render={
-                      <Link
-                        href={FEATURE_FOLDERS[1].buttonHref}
-                        onClick={() => onFeatureClick(FEATURE_FOLDERS[1].id)}
-                      />
-                    }
+                    render={renderFeatureLink(FEATURE_FOLDERS[1])}
                     rightIcon={<ArrowRight aria-hidden className="size-[16px]" />}
                   >
                     {FEATURE_FOLDERS[1].buttonLabel}
@@ -393,12 +378,7 @@ export function HomeFolderFeatures(): JSX.Element {
                     frame="button"
                     tone="stroke"
                     nativeButton={false}
-                    render={
-                      <Link
-                        href={FEATURE_FOLDERS[2].buttonHref}
-                        onClick={() => onFeatureClick(FEATURE_FOLDERS[2].id)}
-                      />
-                    }
+                    render={renderFeatureLink(FEATURE_FOLDERS[2])}
                     rightIcon={<ArrowRight aria-hidden className="size-[16px]" />}
                   >
                     {FEATURE_FOLDERS[2].buttonLabel}
