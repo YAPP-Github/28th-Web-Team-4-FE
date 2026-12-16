@@ -6,6 +6,7 @@ import type { SaveSimulationRequest, SimulationResponse } from '@/shared/api/gen
 import { ResultSaveButton, type ResultSaveButtonStatus } from '@/features/result-save-action';
 import { getApiErrorMessage } from '@/shared/api/api-error';
 import { ANALYTICS_EVENTS } from '@/shared/lib/analytics/events';
+import { getSaveAnalyticsErrorCode, getSaveBudgetBucket } from '@/shared/lib/analytics/save-error';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { useSaveSimulation } from '@/pages/simulator/api/use-save-simulation';
 import { showToast, showWarningToast } from '@/shared/ui/toast';
@@ -54,8 +55,10 @@ function getSaveSimulationButtonStatus({
 
 export function SimulatorSaveAction({
   simulationResult,
+  isLoggedIn = true,
 }: {
   simulationResult?: SimulationResponse | null;
+  isLoggedIn?: boolean;
 }): JSX.Element {
   const saveSimulation = useSaveSimulation();
   const [isServiceNameModalOpen, setIsServiceNameModalOpen] = useState(false);
@@ -79,6 +82,10 @@ export function SimulatorSaveAction({
       return;
     }
 
+    trackClientEvent('result_save_attempted', {
+      result_type: 'simulation',
+      is_logged_in: isLoggedIn,
+    });
     setServiceName('');
     setIsServiceNameModalOpen(true);
   };
@@ -89,6 +96,7 @@ export function SimulatorSaveAction({
     }
 
     setIsServiceNameModalOpen(false);
+    trackClientEvent('result_save_submitted', { result_type: 'simulation' });
 
     mutate(
       { body: createSimulationRequest(simulationResult, nextServiceName) },
@@ -104,6 +112,12 @@ export function SimulatorSaveAction({
           });
         },
         onError: (error) => {
+          trackClientEvent('budget_simulation_save_fail', {
+            budget_bucket: getSaveBudgetBucket(simulationResult.totalBudgetWon),
+            period: simulationResult.period,
+            channel_count: simulationResult.items.length,
+            error_code: getSaveAnalyticsErrorCode(error),
+          });
           showWarningToast(getApiErrorMessage(error, SAVE_SIMULATION_ERROR_MESSAGE), {
             id: SAVE_SIMULATION_ERROR_TOAST_ID,
           });

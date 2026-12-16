@@ -247,6 +247,9 @@ type AnalyticsEventMap = {
     placement: 'hero' | 'finder' | 'folder' | 'final_cta';
     service_name_prefilled: boolean;
   };
+  result_save_attempted: { result_type: AnalyticsResultType; is_logged_in: boolean };
+  result_save_login_prompt_viewed: { result_type: AnalyticsResultType };
+  result_save_submitted: { result_type: AnalyticsResultType };
   login: { method: AnalyticsAuthMethod };
   sign_up: { method: AnalyticsAuthMethod };
   tutorial_begin: {
@@ -490,6 +493,9 @@ export const ANALYTICS_EVENT_REGISTRY = {
   channel_comparison_result_saved: createBothEvent('channel_comparison_result_saved', 'comparison'),
 
   home_feature_selected: createPostHogEvent('home_feature_selected', 'onboarding'),
+  result_save_attempted: createPostHogEvent('result_save_attempted', 'mypage'),
+  result_save_login_prompt_viewed: createPostHogEvent('result_save_login_prompt_viewed', 'mypage'),
+  result_save_submitted: createPostHogEvent('result_save_submitted', 'mypage'),
   login: createBothEvent('login', 'auth'),
   sign_up: createBothEvent('sign_up', 'auth'),
   tutorial_begin: createBothEvent('tutorial_begin', 'onboarding'),

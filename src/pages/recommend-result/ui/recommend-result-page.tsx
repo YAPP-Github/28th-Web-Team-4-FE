@@ -203,6 +203,8 @@ export function RecommendResultWithRecommendations({
         channels={recommendationsQuery.data}
         headerAction={
           <RecommendResultSaveAction
+            channelCount={recommendationsQuery.data.length}
+            isGuest={isGuest}
             onboardingId={activeOnboardingId}
             onOnboardingIdChange={setActiveOnboardingId}
             serviceName={serviceName}

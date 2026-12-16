@@ -17,8 +17,9 @@ import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/a
 import { ComparePage } from './compare-page';
 import { CompareResultPage } from './compare-result-page';
 
-const { authSessionState, pushMock, replaceMock, showToastMock, showWarningToastMock } = vi.hoisted(
-  () => ({
+const { authSessionState, pushMock, replaceMock, showToastMock, showWarningToastMock, trackMock } =
+  vi.hoisted(() => ({
+    trackMock: vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
     authSessionState: {
       value: {
         authenticated: true,
@@ -29,8 +30,9 @@ const { authSessionState, pushMock, replaceMock, showToastMock, showWarningToast
     replaceMock: vi.fn<(href: string) => void>(),
     showToastMock: vi.fn<(options: unknown) => void>(),
     showWarningToastMock: vi.fn<(description: string, options?: { id?: string }) => void>(),
-  }),
-);
+  }));
+
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
 
 vi.mock('@/features/auth/session', () => ({
   useAuthSession: () => ({
@@ -1262,6 +1264,11 @@ describe('ComparePage', () => {
       screen.queryByRole('heading', { name: '서비스명을 입력해 주세요' }),
     ).not.toBeInTheDocument();
     expect(saveMock).not.toHaveBeenCalled();
+    expect(trackMock).toHaveBeenCalledWith('result_save_attempted', {
+      result_type: 'comparison',
+      is_logged_in: false,
+    });
+    expect(trackMock).not.toHaveBeenCalledWith('result_save_submitted', expect.anything());
   });
 
   it('비로그인 사용자는 맞춤 비교 구간 대신 로그인 안내를 보여준다', async () => {
@@ -1318,6 +1325,10 @@ describe('ComparePage', () => {
       });
     });
     expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
+    expect(trackMock).toHaveBeenCalledWith('result_save_submitted', { result_type: 'comparison' });
+    expect(
+      trackMock.mock.calls.filter(([name]) => name === 'channel_comparison_save_fail'),
+    ).toHaveLength(1);
   });
 
   it('3개 결과에서 채널을 제거하면 URL을 보존하며 2개 결과로 교체한다', async () => {

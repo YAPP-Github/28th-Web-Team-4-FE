@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
 import { AuthForm } from '@/features/auth/auth-form';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { getApiErrorMessage } from '@/shared/api/api-error';
 import { Flex } from '@/shared/ui/layout/flex';
 import { Stack } from '@/shared/ui/layout/stack';
@@ -48,6 +49,7 @@ function ExistingAccountForm({
 
     try {
       await authenticateLocal(email, password);
+      trackClientEvent('login', { method: 'email' });
       router.replace(returnTo);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, '로그인 중 문제가 발생했습니다.'));

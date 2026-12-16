@@ -11,10 +11,12 @@ export function SimulatorSubHeader({
   simulationResult,
   title = '설정한 예산으로 얻을 수 있는 예상 성과예요',
   showSaveAction = true,
+  isLoggedIn = true,
 }: {
   simulationResult?: SimulationResponse | null;
   title?: string;
   showSaveAction?: boolean;
+  isLoggedIn?: boolean;
 }): JSX.Element {
   return (
     <Flex className="border-outline-low bg-surface-lowest min-h-072 px-016 sm:px-032 w-full justify-center border-y lg:px-120">
@@ -22,7 +24,9 @@ export function SimulatorSubHeader({
         <Text as="h1" variant="heading-lg" className="text-text-highest break-keep">
           {title}
         </Text>
-        {showSaveAction ? <SimulatorSaveAction simulationResult={simulationResult} /> : null}
+        {showSaveAction ? (
+          <SimulatorSaveAction simulationResult={simulationResult} isLoggedIn={isLoggedIn} />
+        ) : null}
       </JustifyBetween>
     </Flex>
   );

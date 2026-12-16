@@ -177,5 +177,35 @@ describe('SimulatorSaveAction', () => {
       screen.queryByRole('heading', { name: '어떤 이름으로 결과를 저장할까요?' }),
     ).not.toBeInTheDocument();
     expect(mutateMock).not.toHaveBeenCalled();
+    expect(trackClientEventMock).toHaveBeenCalledWith('result_save_attempted', {
+      result_type: 'simulation',
+      is_logged_in: true,
+    });
+    expect(trackClientEventMock).not.toHaveBeenCalledWith(
+      'result_save_submitted',
+      expect.anything(),
+    );
+    expect(trackClientEventMock).not.toHaveBeenCalledWith(
+      'budget_simulation_save_fail',
+      expect.anything(),
+    );
+  });
+
+  it('records a submitted request and one categorized failure without the service name', async () => {
+    const user = userEvent.setup();
+    render(<SimulatorSaveAction simulationResult={SIMULATION_RESULT} />);
+    await user.click(screen.getByRole('button', { name: '결과 저장하기' }));
+    await user.type(screen.getByRole('textbox', { name: '서비스명' }), '민감한 이름');
+    await user.click(screen.getByRole('button', { name: /^저장하기$/ }));
+    mutateMock.mock.calls[0]?.[1]?.onError?.(new TypeError('network failed'));
+    expect(trackClientEventMock).toHaveBeenCalledWith('result_save_submitted', {
+      result_type: 'simulation',
+    });
+    expect(trackClientEventMock).toHaveBeenCalledWith('budget_simulation_save_fail', {
+      budget_bucket: '500k_to_under_2m',
+      period: 'M1',
+      channel_count: 1,
+      error_code: 'network_error',
+    });
   });
 });

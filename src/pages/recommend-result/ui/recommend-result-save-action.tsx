@@ -8,11 +8,14 @@ import { submitRecommendOnboarding } from '@/features/ad-onboarding/api/submit-r
 import { ResultSaveButton, type ResultSaveButtonStatus } from '@/features/result-save-action';
 import { getApiErrorCode, getApiErrorMessage } from '@/shared/api/api-error';
 import { ANALYTICS_EVENTS } from '@/shared/lib/analytics/events';
+import { getSaveAnalyticsErrorCode } from '@/shared/lib/analytics/save-error';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { useSaveRecommendation } from '@/pages/recommend-result/api/use-save-recommendation';
 import { showWarningToast } from '@/shared/ui/toast';
 
 type RecommendResultSaveActionProps = {
+  channelCount: number;
+  isGuest: boolean;
   onboardingId: string;
   onOnboardingIdChange: (onboardingId: string) => void;
   serviceName: string;
@@ -42,6 +45,8 @@ function getSaveRecommendationButtonStatus({
 }
 
 export function RecommendResultSaveAction({
+  channelCount,
+  isGuest,
   onboardingId,
   onOnboardingIdChange,
   serviceName,
@@ -57,7 +62,15 @@ export function RecommendResultSaveAction({
     isSuccess: saveRecommendation.isSuccess,
   });
 
+  const trackFailure = (error: unknown): void => {
+    trackClientEvent('recommendation_save_fail', {
+      channel_count: channelCount,
+      error_code: getSaveAnalyticsErrorCode(error),
+    });
+  };
+
   const showSaveError = (error: unknown): void => {
+    trackFailure(error);
     showWarningToast(getApiErrorMessage(error, SAVE_RECOMMENDATION_ERROR_MESSAGE), {
       id: SAVE_RECOMMENDATION_ERROR_TOAST_ID,
     });
@@ -68,6 +81,11 @@ export function RecommendResultSaveAction({
       return;
     }
 
+    trackClientEvent('result_save_attempted', {
+      result_type: 'recommendation',
+      is_logged_in: !isGuest,
+    });
+    trackClientEvent('result_save_submitted', { result_type: 'recommendation' });
     saveRecommendation.mutate(
       {
         body: {
@@ -108,6 +126,7 @@ export function RecommendResultSaveAction({
               );
             },
             onError: (migrationError) => {
+              trackFailure(migrationError);
               showWarningToast(
                 getApiErrorMessage(migrationError, MIGRATE_RECOMMENDATION_ERROR_MESSAGE),
                 { id: SAVE_RECOMMENDATION_ERROR_TOAST_ID },

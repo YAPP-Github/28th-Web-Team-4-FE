@@ -7,6 +7,11 @@ import { authenticateGoogle } from '@/pages/auth/auth-entry/api/authenticate-goo
 
 import { useGoogleAuth } from './use-google-auth';
 
+const trackMock = vi.hoisted(() =>
+  vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
+);
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
+
 const pushMock = vi.fn<(href: string) => void>();
 const replaceMock = vi.fn<(href: string) => void>();
 
@@ -104,6 +109,7 @@ describe('useGoogleAuth', () => {
     expect(result.current.error).toBeNull();
     expect(pushMock).not.toHaveBeenCalled();
     expect(replaceMock).not.toHaveBeenCalled();
+    expect(trackMock).not.toHaveBeenCalled();
   });
 
   it('returns an existing Google account to the requested page after login', async () => {
@@ -121,5 +127,6 @@ describe('useGoogleAuth', () => {
     act(() => result.current.mutate('google-id-token'));
 
     await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/recommend/onboarding-87'));
+    expect(trackMock).toHaveBeenCalledWith('login', { method: 'google' });
   });
 });

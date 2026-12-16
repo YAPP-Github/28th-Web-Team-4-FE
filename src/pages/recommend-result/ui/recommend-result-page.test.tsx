@@ -18,11 +18,14 @@ import type { RecommendedChannel } from '@/pages/recommend-result/model/recommen
 
 import { RecommendResultPage, RecommendResultWithRecommendations } from './recommend-result-page';
 
-const { onCompareMock, pushMock, showWarningToastMock } = vi.hoisted(() => ({
+const { onCompareMock, pushMock, showWarningToastMock, trackMock } = vi.hoisted(() => ({
+  trackMock: vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
   onCompareMock: vi.fn<(channelIds: readonly string[]) => void>(),
   pushMock: vi.fn<(href: string) => void>(),
   showWarningToastMock: vi.fn<(description: string, options?: { id?: string }) => void>(),
 }));
+
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
@@ -617,6 +620,15 @@ describe('RecommendResultPage', () => {
       });
     });
     expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
+    expect(trackMock.mock.calls.filter(([name]) => name === 'result_save_attempted')).toHaveLength(
+      1,
+    );
+    expect(trackMock.mock.calls.filter(([name]) => name === 'result_save_submitted')).toHaveLength(
+      1,
+    );
+    expect(
+      trackMock.mock.calls.filter(([name]) => name === 'recommendation_save_fail'),
+    ).toHaveLength(1);
   });
 
   it('re-submits a guest onboarding under the logged-in account before retrying the save', async () => {
@@ -703,6 +715,15 @@ describe('RecommendResultPage', () => {
       { onboardingId: 'onboarding-authenticated', serviceName: '채소집' },
     ]);
     expect(screen.getByRole('button', { name: '저장 완료' })).toBeDisabled();
+    expect(trackMock.mock.calls.filter(([name]) => name === 'result_save_submitted')).toHaveLength(
+      1,
+    );
+    expect(
+      trackMock.mock.calls.filter(([name]) => name === 'recommendation_save_fail'),
+    ).toHaveLength(0);
+    expect(trackMock).toHaveBeenCalledWith('recommendation_result_saved', {
+      onboarding_migrated: true,
+    });
   });
 
   it('uses the migrated onboarding id for details and comparison without refetching recommendations', async () => {

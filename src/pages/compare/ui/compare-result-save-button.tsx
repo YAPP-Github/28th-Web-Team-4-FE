@@ -6,6 +6,8 @@ import { overlay } from 'overlay-kit';
 import { ResultSaveButton, type ResultSaveButtonStatus } from '@/features/result-save-action';
 import { getApiErrorMessage } from '@/shared/api/api-error';
 import { ANALYTICS_EVENTS } from '@/shared/lib/analytics/events';
+import { getSaveAnalyticsErrorCode } from '@/shared/lib/analytics/save-error';
+import { useVisibleContent } from '@/shared/lib/analytics/use-visible-content';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { useSaveChannelComparison } from '@/pages/compare/api/use-save-channel-comparison';
 import { showToast, showWarningToast } from '@/shared/ui/toast';
@@ -57,6 +59,7 @@ export function CompareResultSaveButton({
   const isDisabled = status !== 'idle';
 
   const handleSaveWithServiceName = (nextServiceName: string): void => {
+    trackClientEvent('result_save_submitted', { result_type: 'comparison' });
     setStatus('pending');
     mutate(
       {
@@ -79,6 +82,11 @@ export function CompareResultSaveButton({
           setStatus('saved');
         },
         onError: (error) => {
+          trackClientEvent('channel_comparison_save_fail', {
+            entry_point: 'comparison_result',
+            channel_count: channelIds.length,
+            error_code: getSaveAnalyticsErrorCode(error),
+          });
           showWarningToast(getApiErrorMessage(error, SAVE_CHANNEL_COMPARISON_ERROR_MESSAGE), {
             id: SAVE_CHANNEL_COMPARISON_ERROR_TOAST_ID,
           });
@@ -89,11 +97,19 @@ export function CompareResultSaveButton({
   };
 
   const handleSave = (): void => {
-    if (isGuest || isDisabled) {
+    if (isDisabled) {
+      return;
+    }
+    trackClientEvent('result_save_attempted', {
+      result_type: 'comparison',
+      is_logged_in: !isGuest,
+    });
+    if (isGuest) {
       return;
     }
 
     if (onboardingId !== null) {
+      trackClientEvent('result_save_submitted', { result_type: 'comparison' });
       setStatus('pending');
       mutate(
         {
@@ -116,6 +132,11 @@ export function CompareResultSaveButton({
             setStatus('saved');
           },
           onError: (error) => {
+            trackClientEvent('channel_comparison_save_fail', {
+              entry_point: 'comparison_result',
+              channel_count: channelIds.length,
+              error_code: getSaveAnalyticsErrorCode(error),
+            });
             showWarningToast(getApiErrorMessage(error, SAVE_CHANNEL_COMPARISON_ERROR_MESSAGE), {
               id: SAVE_CHANNEL_COMPARISON_ERROR_TOAST_ID,
             });
@@ -143,6 +164,15 @@ export function CompareResultSaveButton({
     ));
   };
 
+  const promptRef = useVisibleContent(
+    () => {
+      if (isGuest) {
+        trackClientEvent('result_save_login_prompt_viewed', { result_type: 'comparison' });
+      }
+    },
+    isGuest ? 'guest' : 'member',
+  );
+
   if (!isGuest) {
     return <SaveButton disabled={isDisabled} onClick={handleSave} status={status} />;
   }
@@ -150,7 +180,7 @@ export function CompareResultSaveButton({
   return (
     <Tooltip.Root placement="left" offset={12}>
       <Tooltip.Anchor className="w-full lg:w-fit">
-        <SaveButton describedBy={SAVE_RESULT_TOOLTIP_ID} status="idle" />
+        <SaveButton describedBy={SAVE_RESULT_TOOLTIP_ID} onClick={handleSave} status="idle" />
       </Tooltip.Anchor>
       <Tooltip.Content
         id={SAVE_RESULT_TOOLTIP_ID}
@@ -158,7 +188,7 @@ export function CompareResultSaveButton({
         className="bg-surface-highest"
         arrowClassName="bg-surface-highest"
       >
-        로그인 후 저장 가능해요
+        <span ref={promptRef}>로그인 후 저장 가능해요</span>
       </Tooltip.Content>
     </Tooltip.Root>
   );
