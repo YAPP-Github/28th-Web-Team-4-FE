@@ -1,7 +1,7 @@
 <wizard-report>
 # PostHog post-wizard report
 
-> 현재 제품 이벤트와 콘솔 운영 기준은 [`docs/analytics.md`](docs/analytics.md)를 참고한다.
+> 이 문서는 최초 설치 기록이다. 서버 SDK와 헬스체크 계측은 제거했다. 현재 제품 이벤트와 콘솔 운영 기준은 [`docs/analytics.md`](docs/analytics.md)를 참고한다.
 
 The wizard has completed a deep integration of PostHog analytics into this Next.js 16.2.6 App Router project. PostHog is initialised on the client side via `src/instrumentation-client.ts` (alongside the existing Sentry setup) using the Next.js 15.3+ `instrumentation-client` pattern. A reverse proxy is configured in `next.config.ts` so that PostHog requests are routed through `/ingest/*`, avoiding ad-blockers. A server-side PostHog singleton (`src/shared/lib/posthog-server.ts`) is used to capture events from API route handlers. GA is mounted via `src/_app/providers/google-analytics-provider.tsx` inside `AppProviders`. Environment variables for the project token and host are written to `.env.local`.
 
@@ -25,7 +25,7 @@ We've built some insights and a dashboard for you to keep an eye on user behavio
 - [ ] Add `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` to `.env.example` and any monorepo/bootstrap scripts so collaborators know what to set.
 - [ ] Wire source-map upload (`posthog-cli sourcemap` or your bundler's upload step) into CI so production stack traces de-minify.
 - [ ] Confirm page views in PostHog Live Events and GA4 Realtime after deploy.
-- [ ] Call `GET /api/health-check` and confirm `health_check_requested` in PostHog.
+- [ ] Confirm `GET /api/health-check` returns 200 without contacting PostHog.
 
 ### Agent skill
 
