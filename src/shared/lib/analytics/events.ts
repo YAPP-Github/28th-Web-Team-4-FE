@@ -3,6 +3,10 @@
  * 발생 조건과 허용 속성은 `docs/analytics.md`에서 관리한다.
  */
 export const ANALYTICS_EVENTS = {
+  channelComparisonFailed: 'channel_comparison_failed',
+  channelComparisonFeedbackShown: 'channel_comparison_feedback_shown',
+  channelComparisonRendered: 'channel_comparison_rendered',
+  channelComparisonRouteEntered: 'channel_comparison_route_entered',
   /** 채널 비교 결과 저장 API가 성공한 시점 */
   channelComparisonResultSaved: 'channel_comparison_result_saved',
   /** 유효한 채널 선택을 마치고 비교 결과로 진입하는 시점 */

@@ -12,6 +12,7 @@ import {
   type RecommendOnboardingAnswer,
 } from '@/features/ad-onboarding';
 import type { ChannelDetailResponse, RecommendationItemResponse } from '@/shared/api/generated';
+import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { server } from '@/shared/api/mocks/server';
 import type { RecommendedChannel } from '@/pages/recommend-result/model/recommended-channels';
 
@@ -115,6 +116,7 @@ vi.mock('motion/react', async (importOriginal) => {
   };
 });
 
+const capture = vi.fn<AnalyticsCapture>();
 const initialStore = useRecommendOnboardingStore.getState();
 const RECOMMENDATION_ONBOARDING_ID = 'onboarding-87';
 const apiRecommendation = {
@@ -186,6 +188,7 @@ function createQueryClient() {
 
 function renderWithProviders(children: ReactNode) {
   const queryClient = createQueryClient();
+  configureAnalyticsCapture(queryClient, capture);
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -389,6 +392,16 @@ describe('RecommendResultPage', () => {
     await user.click(screen.getByRole('checkbox', { name: '카카오 검색 광고 비교 목록 선택' }));
     await user.click(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (3/3)' }));
 
+    expect(capture).toHaveBeenCalledWith({
+      name: 'channel_comparison_started',
+      properties: {
+        attempt_id: expect.any(String),
+        entry_point: 'recommend',
+        variant: 'before',
+        selected_channel_count: 3,
+        duration_ms: 0,
+      },
+    });
     expect(pushMock).toHaveBeenCalledWith(
       '/compare/result?channels=channel-naver,channel-youtube,channel-kakao&onboardingId=onboarding-87',
     );

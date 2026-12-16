@@ -19,6 +19,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test": "vitest",
+    "test:e2e:comparison-analytics": "node scripts/test-comparison-analytics.mts",
     "test:ci": "vitest --run",
     "test:coverage": "node --run test:coverage:unit",
     "test:coverage:unit": "vitest --run --coverage --project unit --coverage.reportsDirectory=coverage/unit",
