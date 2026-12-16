@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { getApiErrorMessage } from '@/shared/api/api-error';
 import { linkGoogleAccount } from '@/pages/auth/auth-entry/api/link-google-account';
 import { useGoogleAuth } from '@/pages/auth/auth-entry/model/use-google-auth';
@@ -133,6 +134,7 @@ export function useGoogleAuthFlow({ onDeferLink, returnTo = '/' }: UseGoogleAuth
 
     try {
       await linkGoogleAccount(googleLinkRequest.idToken);
+      trackClientEvent('login', { method: 'google' });
       markGoogleLinkFeedbackPending();
       router.replace(returnTo);
     } catch (error) {

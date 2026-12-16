@@ -72,6 +72,7 @@ export function SimulatorPage({
     <Stack as="main" className="bg-surface-background-default min-h-0 flex-1 overflow-hidden">
       {isSavedResult ? null : <SimulatorTutorialGate />}
       <SimulatorSubHeader
+        isLoggedIn={isLogin}
         simulationResult={simulationResult}
         showSaveAction={!isSavedResult}
         title={isSavedResult ? '저장된 시뮬레이션 결과예요' : undefined}

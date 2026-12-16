@@ -47,6 +47,14 @@ describe('trackClientEvent', () => {
     });
   });
 
+  it('저장 의도와 요청 이벤트는 PostHog에만 보낸다', () => {
+    trackClientEvent('result_save_attempted', { result_type: 'comparison', is_logged_in: false });
+    trackClientEvent('result_save_login_prompt_viewed', { result_type: 'comparison' });
+    trackClientEvent('result_save_submitted', { result_type: 'recommendation' });
+    expect(captureMock).toHaveBeenCalledTimes(3);
+    expect(sendGAEventMock).not.toHaveBeenCalled();
+  });
+
   it('PostHog 초기화 실패 시 GA4만 사용한다', () => {
     setPostHogReady(false);
     trackClientEvent('login', { method: 'email' });

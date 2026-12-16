@@ -10,11 +10,14 @@ import { markGoogleLinkFeedbackPending } from '@/shared/lib/auth/google-link-fee
 
 import { AuthEntryPage } from './auth-entry-page';
 
-const { pushMock, replaceMock } = vi.hoisted(() => ({
+const { pushMock, replaceMock, trackMock } = vi.hoisted(() => ({
+  trackMock: vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
   pushMock: vi.fn<(href: string) => void>(),
   replaceMock: vi.fn<(href: string) => void>(),
 }));
 const scriptPropsMock = vi.hoisted(() => vi.fn<(props: { onReady?: () => void }) => void>());
+
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
@@ -312,6 +315,7 @@ describe('AuthEntryPage', () => {
       expect(authenticateLocalMock).toHaveBeenCalledWith('member@example.com', 'Password1!');
       expect(replaceMock).toHaveBeenCalledWith('/recommend/onboarding-87');
     });
+    expect(trackMock).toHaveBeenCalledWith('login', { method: 'email' });
   });
 
   it('returns to email entry when the readonly account email is clicked', async () => {

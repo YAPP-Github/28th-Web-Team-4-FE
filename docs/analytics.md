@@ -26,7 +26,7 @@
 
 ## 기반 계약과 후속 계측
 
-event map에는 후속 계측용 PRD 이벤트도 정의되어 있다. 예를 들어 `login`, `tutorial_complete`는 계약이 준비된 상태다. `channel_detail_view`는 추천 결과의 상세 모달에 적용돼 있다. `channel_detail_view`의 GA4 alias는 `select_content`이고 `comparison_search` 같은 상세 행동은 PostHog에만 전송한다. 전체 destination은 registry를 기준으로 확인한다.
+event map에는 후속 계측용 PRD 이벤트도 정의되어 있다. 예를 들어 `tutorial_complete`는 계약이 준비된 상태다. `channel_detail_view`는 추천 결과의 상세 모달에 적용돼 있다. `channel_detail_view`의 GA4 alias는 `select_content`이고 `comparison_search` 같은 상세 행동은 PostHog에만 전송한다. 전체 destination은 registry를 기준으로 확인한다.
 
 `channel_comparison_started`와 `channel_comparison_start`처럼 비슷한 이름은 자동 alias가 아니다. 기존 화면에서는 위 카탈로그의 이벤트를 계속 사용한다. 같은 행동에서 기존 이벤트와 PRD 이벤트를 동시에 호출하지 않는다. 이름·속성·destination 전환은 대시보드와 GA4 Key event 영향, 적용 시점을 검토한 후 별도로 진행한다.
 
@@ -202,3 +202,12 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 직접 채널 선택과 추천 결과 가져오기는 선택 완료 시 `simulator_run_started`를 전송하며 추천 가져오기에만 `simulation_recommendation_import`를 추가한다. 기존 시뮬레이션에서 채널을 추가할 때는 새 시작으로 세지 않는다.
 
 필터 열기와 기간 선택은 사용자의 명시적인 동작에서 기록한다. 예산은 슬라이더 조작 완료 시에만 구간으로 변환해 전송한다. 계산 요청 직전에 `budget_simulation_start`, 최종 성공 또는 실패에 각각 `budget_simulation_complete` 또는 `budget_simulation_fail`을 기록한다. 원 단위 금액과 오류 메시지는 전송하지 않는다. 구간은 0, 50만 원 미만, 50만 원 이상 200만 원 미만, 200만 원 이상 500만 원 미만, 500만 원 이상 1000만 원 이하, 1000만 원 초과다.
+
+## 결과 저장 전환
+
+- `result_save_attempted`는 활성 저장 버튼을 누를 때 기록한다. 비교 비회원도 클릭은 기록하지만 저장 요청은 하지 않는다.
+- `result_save_login_prompt_viewed`는 비교 비회원 안내가 화면에 50% 이상 500ms 노출될 때 기록한다.
+- `result_save_submitted`는 실제 저장 요청을 시작할 때 한 번 기록한다. 추천의 ONB-007 복구 후 재시도는 같은 제출로 취급한다. 입력 모달을 닫으면 제출이나 실패를 기록하지 않는다.
+- `recommendation_save_fail`, `channel_comparison_save_fail`, `budget_simulation_save_fail`은 최종 실패만 기록한다. 오류 메시지, 서비스명, 이메일은 보내지 않는다.
+- `login`은 직접 이메일·Google 로그인과 Google 계정 연결을 통한 로그인 성공에만 기록한다. 세션 복원과 회원가입 시작은 제외한다.
+- 위 저장 시도·안내·제출 이벤트는 PostHog 전용이다. 기존 저장 성공 이벤트와 로그인 이벤트는 기존 설정대로 PostHog와 GA4에 전송한다.
