@@ -3,6 +3,7 @@
 import type { JSX } from 'react';
 
 import { useSavedSimulation } from '@/pages/simulator/api/use-saved-simulation';
+import { useSavedResultView } from '@/shared/lib/analytics/saved-result-view';
 import { Center } from '@/shared/ui/layout/center';
 import { Stack } from '@/shared/ui/layout/stack';
 import { Placeholder } from '@/shared/ui/placeholder';
@@ -29,6 +30,12 @@ function SavedSimulationState({
 
 export function SimulatorSavedResultPage({ simulationId }: { simulationId: string }): JSX.Element {
   const simulationQuery = useSavedSimulation(simulationId);
+  useSavedResultView(
+    simulationId,
+    'simulation',
+    simulationQuery.data?.data.items.length,
+    !simulationQuery.isPending && !simulationQuery.isError,
+  );
 
   if (simulationQuery.isPending) {
     return (

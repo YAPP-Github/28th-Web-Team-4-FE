@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { useComparisonNavigation } from '@/features/channel-comparison';
 import { useSavedRecommendation } from '@/pages/recommend-result/api/use-saved-recommendation';
 import { mapRecommendationItemsToChannels } from '@/pages/recommend-result/model/recommended-channels';
+import { useSavedResultView } from '@/shared/lib/analytics/saved-result-view';
 import { Center } from '@/shared/ui/layout/center';
 import { Placeholder } from '@/shared/ui/placeholder';
 
@@ -32,6 +33,12 @@ export function RecommendSavedResultPage({
 }): JSX.Element {
   const handleCompare = useComparisonNavigation('recommend');
   const recommendationQuery = useSavedRecommendation(recommendationId);
+  useSavedResultView(
+    recommendationId,
+    'recommendation',
+    recommendationQuery.data?.data.length,
+    !recommendationQuery.isPending && !recommendationQuery.isError,
+  );
 
   if (recommendationQuery.isPending) {
     return (
