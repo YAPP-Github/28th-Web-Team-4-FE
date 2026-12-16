@@ -3,7 +3,7 @@ import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
 import type { RecommendOnboardingDraft } from './onboarding-draft';
 import { RECOMMEND_ONBOARDING_STEP_ID_LIST } from './onboarding-step';
 
-export function stepProperties(index: number, isEdit: boolean) {
+function stepProperties(index: number, isEdit: boolean) {
   const step = RECOMMEND_ONBOARDING_STEP_ID_LIST[index];
   if (!step) {
     throw new Error('Invalid onboarding step');
