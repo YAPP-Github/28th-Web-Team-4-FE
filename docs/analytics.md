@@ -101,7 +101,14 @@ SDK 호출은 각각 `try/catch`로 격리한다. PostHog 실패가 GA4 전송�
 
 헬스체크가 유일한 사용처였던 서버 PostHog client와 `posthog-node` 의존성도 제거했다. `NEXT_PUBLIC_POSTHOG_HOST`는 현재 코드에서 사용하지 않으며, 브라우저는 기존 `/ingest` 프록시로 전송한다. Doppler의 기존 값은 이 작업에서 삭제하지 않는다.
 
-PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. loaded 완료 전에는 명시적 이벤트를 전송하지 않는다. GA4는 측정 ID와 dataLayer가 모두 준비되었을 때만 호출한다. 기존 autocapture·pageview·replay 설정은 유지한다. GA의 자동 pageview에 별도의 environment 속성을 추가하는 설정은 이번 범위에 포함하지 않는다.
+PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. loaded 완료 전에는 명시적 이벤트를 전송하지 않는다. GA4는 측정 ID와 dataLayer가 모두 준비되었을 때만 호출한다.
+
+### 자동 수집과 녹화 검증
+
+- PostHog before_send에서 현재·최초 URL과 referrer를 정리한다. 쿼리와 해시를 버리고 동적 경로는 템플릿으로 바꾼다. 외부 유입은 origin만 남긴다. 새 정적 화면은 privacy.ts에 추가한다. 서비스명과 사용자 값은 UTM에 넣지 않는다.
+- 본문과 입력은 녹화 전에 마스킹하고 폼, 업로드, 링크와 미디어를 차단한다. 요청과 응답, 헤더, 콘솔은 기록하지 않는다. PostHog 자동 예외 수집은 끄고 Sentry의 기존 오류 추적을 사용한다. 설정 변경은 기존 수집 데이터에 소급되지 않는다.
+- GA4는 next/script로 태그를 로드한다. 자동 페이지뷰를 끄고 페이지 위치, 제목, 이전 경로를 정제한 뒤 pathname이 바뀔 때 한 번 전송한다. 쿼리만 바뀌면 기록하지 않는다.
+- 배포 전 GA4 웹 스트림의 [향상된 측정](https://developers.google.com/analytics/devguides/collection/ga4/views)에서 브라우저 기록 변경에 따른 페이지뷰 및 원문 URL을 포함하는 자동 상호작용 수집을 끈다. DebugView와 PostHog Live events에서 가상 서비스명, 파일명, 결과 ID를 넣어 첫 진입과 SPA 이동의 중복·원문 노출을 확인한다. [리플레이](https://posthog.com/docs/session-replay/privacy)에서 입력과 업로드, URL, 콘솔 및 네트워크도 대조한다.
 
 ### 배포와 복구
 
