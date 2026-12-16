@@ -3,6 +3,8 @@
 import { useState, type JSX } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
 
 import type {
   SavedRecommendation,
@@ -70,9 +72,11 @@ const SAVED_RESULT_EMPTY_STATES = {
 function SavedRecommendationCard({
   recommendation,
   linkToDetail,
+  onOpen,
 }: {
   recommendation: SavedRecommendation;
   linkToDetail: boolean;
+  onOpen: () => void;
 }): JSX.Element {
   const content = (
     <HStack className="bg-surface-lowest border-outline-low px-016 py-014 w-full rounded-[var(--radius-s)] border">
@@ -107,6 +111,7 @@ function SavedRecommendationCard({
 
   return (
     <Link
+      onClick={onOpen}
       href={`/recommend/saved/${recommendation.id}`}
       aria-label={`${recommendation.title} 저장된 추천 결과`}
       className="focus-visible:outline-sys-primary-default block w-full rounded-[var(--radius-s)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -119,9 +124,11 @@ function SavedRecommendationCard({
 function SavedResultCard({
   result,
   kind,
+  onOpen,
 }: {
   result: SavedResult;
   kind: 'comparison' | 'simulation';
+  onOpen: () => void;
 }): JSX.Element {
   const content = (
     <>
@@ -153,6 +160,7 @@ function SavedResultCard({
   if (kind === 'simulation') {
     return (
       <Link
+        onClick={onOpen}
         href={`/simulator/saved/${result.id}`}
         aria-label={`${result.title} 저장된 시뮬레이션 결과`}
         className="bg-surface-lowest border-outline-low focus-visible:outline-sys-primary-default px-016 py-014 flex w-full items-center rounded-[var(--radius-s)] border outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -164,6 +172,7 @@ function SavedResultCard({
 
   return (
     <Link
+      onClick={onOpen}
       href={`/compare/saved/${result.id}`}
       aria-label={`${result.title} 저장된 채널 비교 결과`}
       className="bg-surface-lowest border-outline-low focus-visible:outline-sys-primary-default px-016 py-014 flex w-full items-center rounded-[var(--radius-s)] border outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -183,7 +192,13 @@ function SavedResultPanel({
   isLoading = false,
   isError = false,
 }: SavedResultPanelProps): JSX.Element {
+  const queryClient = useQueryClient();
   const emptyState = SAVED_RESULT_EMPTY_STATES[kind];
+  const handleOpen = () =>
+    captureAnalyticsEvent(queryClient, {
+      name: 'saved_result_open',
+      properties: { result_type: kind },
+    });
 
   if (!isLoggedIn) {
     return (
@@ -225,6 +240,7 @@ function SavedResultPanel({
             key={recommendation.id}
             recommendation={recommendation}
             linkToDetail={linkRecommendations}
+            onOpen={handleOpen}
           />
         ))}
       </Stack>
@@ -237,7 +253,7 @@ function SavedResultPanel({
     return (
       <Stack className="gap-010 mt-018 w-full">
         {visibleResults.map((result) => (
-          <SavedResultCard key={result.id} result={result} kind={kind} />
+          <SavedResultCard key={result.id} result={result} kind={kind} onOpen={handleOpen} />
         ))}
       </Stack>
     );
@@ -305,6 +321,7 @@ export function SavedResultsTabs({
   value,
   onValueChange,
 }: SavedResultsTabsProps): JSX.Element {
+  const queryClient = useQueryClient();
   const [internalValue, setInternalValue] = useState<SavedResultTabKind>('recommendation');
   const resolvedValue = value ?? internalValue;
   const handleValueChange = onValueChange ?? setInternalValue;
@@ -312,7 +329,16 @@ export function SavedResultsTabs({
   return (
     <Tabs.Root
       value={resolvedValue}
-      onValueChange={(nextValue) => handleValueChange(nextValue as SavedResultTabKind)}
+      onValueChange={(nextValue) => {
+        const nextTab = nextValue as SavedResultTabKind;
+        if (nextTab !== resolvedValue) {
+          captureAnalyticsEvent(queryClient, {
+            name: 'saved_results_tab_view',
+            properties: { result_type: nextTab },
+          });
+          handleValueChange(nextTab);
+        }
+      }}
       className="w-full"
     >
       <SavedResultsTabList />
