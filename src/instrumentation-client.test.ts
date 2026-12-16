@@ -90,14 +90,18 @@ describe('instrumentation-client', () => {
 
     expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(true);
     expect(posthogInitMock).toHaveBeenCalledOnce();
-    expect(posthogInitMock).toHaveBeenCalledWith('ph_test', {
-      api_host: '/ingest',
-      ui_host: 'https://us.posthog.com',
-      defaults: '2026-01-30',
-      capture_exceptions: true,
-      debug: true,
-      loaded: expect.any(Function),
-    });
+    expect(posthogInitMock).toHaveBeenCalledWith(
+      'ph_test',
+      expect.objectContaining({
+        api_host: '/ingest',
+        ui_host: 'https://us.posthog.com',
+        defaults: '2026-01-30',
+        before_send: expect.any(Function),
+        capture_exceptions: false,
+        debug: true,
+        loaded: expect.any(Function),
+      }),
+    );
     expect(posthogRegisterMock).toHaveBeenCalledWith({ environment: 'staging' });
     expect(posthogInitMock.mock.invocationCallOrder[0]).toBeLessThan(
       posthogRegisterMock.mock.invocationCallOrder[0],

@@ -44,6 +44,36 @@ event key가 속성 타입을 결정한다. 필수 속성 누락, 잘못된 enum
 
 SDK 호출은 각각 `try/catch`로 격리한다. PostHog 실패가 GA4 전송을 막지 않고, 어느 SDK의 동기 예외도 저장 완료 처리나 화면 이동에 전파하지 않는다. 런타임 sanitizer나 key 검사, nullish 제거, 예산 변환은 수행하지 않는다. `any` 또는 타입 단언으로 호출부 검사를 우회하지 않는다.
 
+### 화면·클릭·노출을 구분한다
+
+`Analytics.Screen`은 화면과 진입점, 로그인 상태를 제공한다. 화면 진입만으로 제품 이벤트를 전송하지 않는다. `Scope`는 부모 값 중 명시한 값만 덮어쓴다. 아래는 호출 예시이며 실제 화면 계측은 사용자 여정별로 추가한다.
+
+```tsx
+import { Analytics } from '@/shared/lib/analytics/analytics';
+
+<Analytics.Screen name="saved_results" entryPoint="mypage" isLoggedIn={isLoggedIn}>
+  <Analytics.Scope section="list">
+    <Analytics.Click event="saved_result_open" properties={{ result_type: 'comparison' }}>
+      <button type="button" onClick={openComparison}>저장 결과 열기</button>
+    </Analytics.Click>
+  </Analytics.Scope>
+</Analytics.Screen>;
+```
+
+- Click은 이벤트 목록에 등록한 클릭만 받는다. 단일 자식의 기존 onClick이 끝난 후 같은 QueryClient의 수집기에 전달한다. 커스텀 컴포넌트는 onClick을 전달해야 한다. 조건부 실행이나 API 결과는 `const track = useAnalytics()`로 얻은 함수로 실제 완료한 곳에서 기록한다.
+- View에는 로딩이 끝난 콘텐츠의 실제 DOM 요소를 연결한다. 화면에 50% 이상이 연속 500ms 보이면 한 번 전송한다. 비활성 탭에서 타이머를 중단하고 복귀하면 다시 측정한다. 재조회나 속성 변경만으로 반복 전송하지 않는다. 콘텐츠가 교체되면 viewKey를 바꾼다. 화면 재진입 시 다시 집계한다.
+- 테스트에서는 `configureAnalyticsCapture(client, capture)`로 QueryClient에 수집기를 연결한다. 반환된 해제 함수를 호출하면 해당 수집기를 제거한다. 비교 시도 이벤트는 기존 도메인 수집기를 사용한다.
+
+```tsx
+<Analytics.View
+  event="saved_result_view"
+  properties={{ result_type: 'comparison', channel_count: channelCount }}
+  viewKey={localRevision}
+>
+  {(ref) => <article ref={ref}>{content}</article>}
+</Analytics.View>
+```
+
 ## 헬스체크
 
 공개 헬스체크는 외부 분석 호출 없이 200을 반환하고 내부 ECS 헬스체크는 204를 반환한다. 서버 SDK와 `health_check_requested` 전송을 제거했다. 브라우저는 기존 `/ingest` 프록시를 사용한다.
@@ -101,7 +131,14 @@ SDK 호출은 각각 `try/catch`로 격리한다. PostHog 실패가 GA4 전송�
 
 헬스체크가 유일한 사용처였던 서버 PostHog client와 `posthog-node` 의존성도 제거했다. `NEXT_PUBLIC_POSTHOG_HOST`는 현재 코드에서 사용하지 않으며, 브라우저는 기존 `/ingest` 프록시로 전송한다. Doppler의 기존 값은 이 작업에서 삭제하지 않는다.
 
-PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. loaded 완료 전에는 명시적 이벤트를 전송하지 않는다. GA4는 측정 ID와 dataLayer가 모두 준비되었을 때만 호출한다. 기존 autocapture·pageview·replay 설정은 유지한다. GA의 자동 pageview에 별도의 environment 속성을 추가하는 설정은 이번 범위에 포함하지 않는다.
+PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. loaded 완료 전에는 명시적 이벤트를 전송하지 않는다. GA4는 측정 ID와 dataLayer가 모두 준비되었을 때만 호출한다.
+
+### 자동 수집과 녹화 검증
+
+- PostHog before_send에서 현재·최초 URL과 referrer를 정리한다. 쿼리와 해시를 버리고 동적 경로는 템플릿으로 바꾼다. 외부 유입은 origin만 남긴다. 새 정적 화면은 privacy.ts에 추가한다. 서비스명과 사용자 값은 UTM에 넣지 않는다.
+- 본문과 입력은 녹화 전에 마스킹하고 폼, 업로드, 링크와 미디어를 차단한다. 요청과 응답, 헤더, 콘솔은 기록하지 않는다. PostHog 자동 예외 수집은 끄고 Sentry의 기존 오류 추적을 사용한다. 설정 변경은 기존 수집 데이터에 소급되지 않는다.
+- GA4는 next/script로 태그를 로드한다. 자동 페이지뷰를 끄고 페이지 위치, 제목, 이전 경로를 정제한 뒤 pathname이 바뀔 때 한 번 전송한다. 쿼리만 바뀌면 기록하지 않는다.
+- 배포 전 GA4 웹 스트림의 [향상된 측정](https://developers.google.com/analytics/devguides/collection/ga4/views)에서 브라우저 기록 변경에 따른 페이지뷰 및 원문 URL을 포함하는 자동 상호작용 수집을 끈다. DebugView와 PostHog Live events에서 가상 서비스명, 파일명, 결과 ID를 넣어 첫 진입과 SPA 이동의 중복·원문 노출을 확인한다. [리플레이](https://posthog.com/docs/session-replay/privacy)에서 입력과 업로드, URL, 콘솔 및 네트워크도 대조한다.
 
 ### 배포와 복구
 

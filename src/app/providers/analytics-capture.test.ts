@@ -8,7 +8,7 @@ const { posthog, ga } = vi.hoisted(() => ({
   ga: vi.fn<(...args: unknown[]) => void>(),
 }));
 vi.mock('posthog-js', () => ({ default: { capture: posthog } }));
-vi.mock('@next/third-parties/google', () => ({ sendGAEvent: ga }));
+vi.mock('@/shared/lib/analytics/google', () => ({ sendGAEvent: ga }));
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_ANALYTICS_ENVIRONMENT', 'production');
   vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-test');

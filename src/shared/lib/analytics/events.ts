@@ -50,13 +50,17 @@ type AnalyticsEntryPoint =
   | 'direct';
 
 /** React 분석 Scope가 하위 이벤트에 제공하는 공통 속성. */
-type AnalyticsScopeProperties = {
+export type AnalyticsScopeProperties = {
+  screen?: Exclude<AnalyticsEntryPoint, 'direct'> | 'simulation_result' | 'saved_results';
+  section?: 'header' | 'content' | 'footer' | 'list' | 'detail' | 'dialog';
   entry_point: AnalyticsEntryPoint;
   is_logged_in: boolean;
 };
 
 /** 명령형 tracker에서 선택적으로 덧붙일 수 있는 공통 흐름 속성. */
-type AnalyticsCommonEventProperties = Partial<AnalyticsScopeProperties>;
+type AnalyticsCommonEventProperties = Partial<
+  Pick<AnalyticsScopeProperties, 'entry_point' | 'is_logged_in'>
+>;
 
 /** 인증 수단. */
 type AnalyticsAuthMethod = 'email' | 'google';
@@ -390,7 +394,11 @@ export type AnalyticsEventProperties<EventKey extends AnalyticsEventKey> =
 
 /** 수집기와 SDK 전송기 사이에서 이름과 속성의 대응 관계를 유지한다. */
 export type AnalyticsEvent<K extends AnalyticsEventKey = AnalyticsEventKey> = {
-  [Name in K]: { name: Name; properties: AnalyticsEventProperties<Name> };
+  [Name in K]: {
+    name: Name;
+    properties: AnalyticsEventProperties<Name> &
+      Pick<AnalyticsScopeProperties, 'screen' | 'section'>;
+  };
 }[K];
 
 /** 이벤트별 허용 key 밖의 속성을 변수 객체에서도 거부하는 exact-property 계약. */

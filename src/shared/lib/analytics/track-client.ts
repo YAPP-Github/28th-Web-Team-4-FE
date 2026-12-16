@@ -2,7 +2,7 @@
 
 /** typed event registry를 사용해 GA4와 PostHog 전송을 분기하는 클라이언트 facade. */
 
-import { sendGAEvent } from '@next/third-parties/google';
+import { sendGAEvent } from '@/shared/lib/analytics/google';
 import posthog from 'posthog-js';
 
 import { posthogReady } from './posthog-ready';

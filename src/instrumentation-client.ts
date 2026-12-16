@@ -1,3 +1,4 @@
+import { privacyOptions } from '@/shared/lib/analytics/privacy';
 import posthog from 'posthog-js';
 import * as Sentry from '@sentry/nextjs';
 
@@ -15,7 +16,8 @@ if (analyticsConfig.enabled && posthogProjectToken) {
       api_host: '/ingest',
       ui_host: 'https://us.posthog.com',
       defaults: '2026-01-30',
-      capture_exceptions: true,
+      ...privacyOptions,
+      capture_exceptions: false,
       debug: analyticsConfig.debug,
       loaded: (client) => {
         // SDK 초기화 이후 첫 자동 pageview 전에 환경을 등록한다.

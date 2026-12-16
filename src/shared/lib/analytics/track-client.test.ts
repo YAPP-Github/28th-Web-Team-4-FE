@@ -14,7 +14,7 @@ const { captureMock, getClientAnalyticsConfigMock, sendGAEventMock } = vi.hoiste
     vi.fn<(command: 'event', eventName: string, properties: Record<string, unknown>) => void>(),
 }));
 
-vi.mock('@next/third-parties/google', () => ({
+vi.mock('@/shared/lib/analytics/google', () => ({
   sendGAEvent: sendGAEventMock,
 }));
 

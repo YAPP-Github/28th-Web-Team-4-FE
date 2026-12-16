@@ -1,67 +1,65 @@
-/** GA Provider가 공통 환경 설정을 따르는지 검증한다. */
-
+import { StrictMode } from 'react';
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import type { ClientAnalyticsConfig } from '@/shared/lib/analytics/analytics-config';
-
 import { GoogleAnalyticsProvider } from './google-analytics-provider';
 
-const { getClientAnalyticsConfigMock, googleAnalyticsMock } = vi.hoisted(() => ({
-  getClientAnalyticsConfigMock: vi.fn<() => ClientAnalyticsConfig>(),
-  googleAnalyticsMock: vi.fn<
-    ({ gaId, debugMode }: { gaId: string; debugMode?: boolean }) => React.JSX.Element
-  >(({ gaId, debugMode }) => (
-    <div data-debug-mode={String(debugMode)} data-ga-id={gaId} data-testid="google-analytics" />
-  )),
+vi.mock('next/navigation', () => ({ usePathname: () => window.location.pathname }));
+vi.mock('next/script', () => ({
+  default: ({ src }: { src: string }) => <div data-testid="ga">{src}</div>,
 }));
 
-vi.mock('@next/third-parties/google', () => ({
-  GoogleAnalytics: googleAnalyticsMock,
-}));
-
-vi.mock('@/shared/lib/analytics/analytics-config', () => ({
-  getClientAnalyticsConfig: getClientAnalyticsConfigMock,
-}));
-
-describe('GoogleAnalyticsProvider', () => {
-  beforeEach(() => {
-    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-TEST');
-    getClientAnalyticsConfigMock.mockReturnValue({
-      enabled: true,
-      debug: true,
-      environment: 'staging',
-    });
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('활성 환경에서는 measurement ID와 debug 설정을 전달한다', () => {
-    render(<GoogleAnalyticsProvider />);
-
-    expect(screen.getByTestId('google-analytics').dataset.gaId).toBe('G-TEST');
-    expect(screen.getByTestId('google-analytics').dataset.debugMode).toBe('true');
-  });
-
-  it('비활성 환경에서는 GA를 렌더링하지 않는다', () => {
-    getClientAnalyticsConfigMock.mockReturnValue({
-      enabled: false,
-      debug: false,
-      environment: 'development',
-    });
-
-    render(<GoogleAnalyticsProvider />);
-
-    expect(screen.queryByTestId('google-analytics')).toBeNull();
-  });
-
-  it('measurement ID가 없으면 활성 환경에서도 GA를 렌더링하지 않는다', () => {
-    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', undefined);
-
-    render(<GoogleAnalyticsProvider />);
-
-    expect(screen.queryByTestId('google-analytics')).toBeNull();
-  });
+beforeEach(() => {
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('NEXT_PUBLIC_ANALYTICS_ENVIRONMENT', 'staging');
+  vi.stubEnv('NEXT_PUBLIC_ANALYTICS_DEBUG', 'true');
+  vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-TEST');
+  window.history.replaceState(null, '', '/recommend/secret?serviceName=private#secret');
 });
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  delete window.dataLayer;
+  vi.unstubAllEnvs();
+});
+
+it('첫 진입과 SPA 전환에서 정제한 경로만 한 번씩 전송한다', () => {
+  const view = () => (
+    <StrictMode>
+      <GoogleAnalyticsProvider />
+    </StrictMode>
+  );
+  const { rerender } = render(view());
+  expect(screen.getByTestId('ga').textContent).toContain('id=G-TEST');
+  window.history.replaceState(null, '', '/recommend/secret?different=private');
+  rerender(view());
+  window.history.replaceState(null, '', '/compare/saved/secret?input=private');
+  rerender(view());
+  const commands = window.dataLayer?.map((command) => Array.from(command as IArguments));
+  expect(commands).toEqual([
+    ['js', expect.any(Date)],
+    ['config', 'G-TEST', expect.objectContaining({ send_page_view: false, debug_mode: true })],
+    [
+      'event',
+      'page_view',
+      expect.objectContaining({ page_location: `${location.origin}/recommend/[id]` }),
+    ],
+    ['config', 'G-TEST', expect.objectContaining({ send_page_view: false, update: true })],
+    [
+      'event',
+      'page_view',
+      expect.objectContaining({
+        page_location: `${location.origin}/compare/saved/[id]`,
+        page_referrer: `${location.origin}/recommend/[id]`,
+      }),
+    ],
+  ]);
+  expect(JSON.stringify(commands)).not.toMatch(/secret|private/);
+});
+
+it.each(['NEXT_PUBLIC_ANALYTICS_ENVIRONMENT', 'NEXT_PUBLIC_GA_MEASUREMENT_ID'])(
+  '%s 누락 시 GA를 초기화하지 않는다',
+  (key) => {
+    vi.stubEnv(key, undefined);
+    render(<GoogleAnalyticsProvider />);
+    expect(screen.queryByTestId('ga')).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
+  },
+);
