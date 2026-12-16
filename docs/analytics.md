@@ -18,9 +18,10 @@
 | `recommendation_result_saved` | 추천 결과 저장 API 성공 | `onboarding_migrated: boolean` | PostHog, GA4 |
 | `simulation_result_saved` | 시뮬레이션 결과 저장 API 성공 | `channel_count: number` | PostHog, GA4 |
 | `channel_comparison_result_saved` | 채널 비교 결과 저장 API 성공 | `channel_count: number`, `save_source: 'service_name' \| 'onboarding'` | PostHog, GA4 |
-| `health_check_requested` | 프로덕션 운영 상태 확인 API 호출 | `source: 'api'` | PostHog |
 
 시작 이벤트는 입력 검증을 통과한 뒤 결과 화면으로 이동할 때 한 번 기록한다. 저장 이벤트는 API의 성공 콜백에서만 기록하므로 실패한 저장은 집계하지 않는다.
+
+공개 헬스체크는 외부 분석 호출 없이 200을 반환하고 내부 ECS 헬스체크는 204를 반환한다. 서버 SDK와 `health_check_requested` 전송을 제거했다. 브라우저는 기존 `/ingest` 프록시를 사용한다.
 
 ## 채널 비교 전환
 
@@ -67,7 +68,6 @@
 | 변수 | 용도 |
 | --- | --- |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | PostHog 프로젝트 토큰 |
-| `NEXT_PUBLIC_POSTHOG_HOST` | PostHog 수집 호스트 |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | GA4 측정 ID |
 
 ## 콘솔 설정

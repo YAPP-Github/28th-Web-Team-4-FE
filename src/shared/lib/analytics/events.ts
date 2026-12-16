@@ -11,8 +11,6 @@ export const ANALYTICS_EVENTS = {
   channelComparisonResultSaved: 'channel_comparison_result_saved',
   /** 유효한 채널 선택을 마치고 비교 결과로 진입하는 시점 */
   channelComparisonStarted: 'channel_comparison_started',
-  /** 운영 상태 확인 API가 호출된 시점(PostHog 서버 이벤트) */
-  healthCheckRequested: 'health_check_requested',
   /** 추천 온보딩 제출 API가 성공한 시점 */
   recommendOnboardingCompleted: 'recommend_onboarding_completed',
   /** 추천 결과 저장 API가 성공한 시점 */
