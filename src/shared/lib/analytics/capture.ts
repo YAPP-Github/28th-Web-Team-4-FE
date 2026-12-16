@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { AnalyticsEvent, AnalyticsEventProperties } from './events';
+import type { AnalyticsEvent } from './events';
 
 export type AnalyticsCapture = (event: AnalyticsEvent) => void;
 
@@ -17,7 +17,7 @@ export function configureAnalyticsCapture(client: QueryClient, capture: Analytic
 type CheckedEvent<E extends AnalyticsEvent> = E extends AnalyticsEvent
   ? {
       properties: Record<
-        Exclude<keyof E['properties'], keyof AnalyticsEventProperties<E['name']>>,
+        Exclude<keyof E['properties'], keyof AnalyticsEvent<E['name']>['properties']>,
         never
       >;
     }
