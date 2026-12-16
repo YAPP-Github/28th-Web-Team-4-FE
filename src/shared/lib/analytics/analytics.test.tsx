@@ -219,3 +219,77 @@ it('화면을 벗어났다가 다시 진입하면 동일한 콘텐츠도 새 노
   advance(500);
   expect(capture).toHaveBeenCalledTimes(2);
 });
+
+it('버튼의 변형, ref와 기존 클릭을 유지하고 분석 전용 속성을 DOM에 전달하지 않는다', () => {
+  const { capture, wrap } = setup();
+  const ref = vi.fn<(node: HTMLButtonElement | null) => void>();
+  const onClick = vi.fn<() => void>();
+  render(
+    wrap(
+      <Analytics.Button
+        event="saved_result_open"
+        properties={{ result_type: 'comparison' }}
+        frame="button"
+        tone="stroke"
+        badge="배지"
+        ref={ref}
+        onClick={onClick}
+      >
+        열기
+      </Analytics.Button>,
+    ),
+  );
+  const button = screen.getByRole('button');
+  expect(button.textContent).toContain('배지');
+  expect(button.hasAttribute('event')).toBe(false);
+  expect(button.hasAttribute('properties')).toBe(false);
+  fireEvent.click(button);
+  expect(ref).toHaveBeenCalledWith(button);
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(capture).toHaveBeenCalledOnce();
+});
+
+it('disabled 버튼은 클릭을 전송하지 않는다', () => {
+  const { capture, wrap } = setup();
+  render(
+    wrap(
+      <Analytics.Button event="comparison_filter_apply" properties={{}} frame="cta" disabled>
+        적용
+      </Analytics.Button>,
+    ),
+  );
+  fireEvent.click(screen.getByRole('button'));
+  expect(capture).not.toHaveBeenCalled();
+});
+
+it('링크와 버튼을 합성해 같은 이벤트를 기록해도 클릭 한 번만 전송한다', () => {
+  const { capture, wrap } = setup();
+  const onClick = vi.fn<() => void>();
+  render(
+    wrap(
+      <Analytics.Button
+        event="saved_result_open"
+        properties={{ result_type: 'comparison' }}
+        frame="button"
+        nativeButton={false}
+        render={
+          <Analytics.Link
+            event="saved_result_open"
+            properties={{ result_type: 'comparison' }}
+            href="/compare"
+            prefetch={false}
+            onClick={onClick}
+          />
+        }
+      >
+        이동
+      </Analytics.Button>,
+    ),
+  );
+  const link = screen.getByRole('button');
+  expect(link.getAttribute('href')).toBe('/compare');
+  expect(capture).not.toHaveBeenCalled();
+  fireEvent.click(link);
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(capture).toHaveBeenCalledOnce();
+});

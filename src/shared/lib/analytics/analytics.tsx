@@ -1,6 +1,8 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import NextLink from 'next/link';
+import { Button as SharedButton, type ButtonProps } from '@/shared/ui/button';
 import {
   cloneElement,
   createContext,
@@ -10,6 +12,7 @@ import {
   useRef,
   useState,
   type MouseEventHandler,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
   type RefCallback,
@@ -107,6 +110,8 @@ export function useAnalytics() {
 
 type Interaction<K extends ScopedKey, P> = { event: K; properties: ExactInput<K, P> };
 
+const trackedClicks = new WeakMap<object, Set<ClickKey>>();
+
 function Click<K extends ClickKey, P extends Input<NoInfer<K>>>({
   event,
   properties,
@@ -115,9 +120,39 @@ function Click<K extends ClickKey, P extends Input<NoInfer<K>>>({
   const track = useAnalytics();
   const onClick: MouseEventHandler<HTMLElement> = (e) => {
     children.props.onClick?.(e);
-    track<K, P>(event, properties);
+    const nativeEvent = e.nativeEvent;
+    const tracked = trackedClicks.get(nativeEvent) ?? new Set<ClickKey>();
+    if (!tracked.has(event)) {
+      tracked.add(event);
+      trackedClicks.set(nativeEvent, tracked);
+      track<K, P>(event, properties);
+    }
   };
   return cloneElement(children, { onClick });
+}
+
+/** 기존 공유 버튼 props를 그대로 전달하고 클릭만 기록한다. */
+function AnalyticsButton<K extends ClickKey, P extends Input<NoInfer<K>>>(
+  props: Interaction<K, P> & ButtonProps,
+) {
+  const { event, properties, ...buttonProps } = props;
+  return (
+    <Click event={event} properties={properties}>
+      <SharedButton {...(buttonProps as ButtonProps)} />
+    </Click>
+  );
+}
+
+/** Next Link의 prefetch와 이동 동작을 보존한다. */
+function AnalyticsLink<K extends ClickKey, P extends Input<NoInfer<K>>>(
+  props: Interaction<K, P> & ComponentProps<typeof NextLink>,
+) {
+  const { event, properties, ...linkProps } = props;
+  return (
+    <Click event={event} properties={properties}>
+      <NextLink {...linkProps} />
+    </Click>
+  );
 }
 
 type ViewProps<K extends ViewKey, P> = Interaction<K, P> & {
@@ -195,4 +230,11 @@ function View<K extends ViewKey, P extends Input<NoInfer<K>>>({
   return children(setTarget);
 }
 
-export const Analytics = { Screen, Scope, Click, View } as const;
+export const Analytics = {
+  Screen,
+  Scope,
+  Click,
+  View,
+  Button: AnalyticsButton,
+  Link: AnalyticsLink,
+} as const;
