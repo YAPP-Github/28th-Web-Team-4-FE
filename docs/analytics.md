@@ -65,15 +65,31 @@ import { Analytics } from '@/shared/lib/analytics/analytics';
 - View에는 로딩이 끝난 콘텐츠의 실제 DOM 요소를 연결한다. 화면에 50% 이상이 연속 500ms 보이면 한 번 전송한다. 비활성 탭에서 타이머를 중단하고 복귀하면 다시 측정한다. 재조회나 속성 변경만으로 반복 전송하지 않는다. 콘텐츠가 교체되면 viewKey를 바꾼다. 화면 재진입 시 다시 집계한다.
 - 테스트에서는 `configureAnalyticsCapture(client, capture)`로 QueryClient에 수집기를 연결한다. 반환된 해제 함수를 호출하면 해당 수집기를 제거한다. 비교 시도 이벤트는 기존 도메인 수집기를 사용한다.
 
+### 노출과 렌더 시점을 구분한다
+
+일반 요소와 긴 콘텐츠는 활성 탭에서 기준 면적의 50% 이상이 연속 500ms 동안 화면과 교차해야 한다. 두 방식 모두 로딩이 끝난 콘텐츠의 실제 DOM에 ref를 연결한다.
+
+| 기준 | 예시 |
+| --- | --- |
+| `Analytics.View`는 대상 전체 면적을 기준으로 한다. | 너비 800px, 높이 400px인 카드가 가로로 모두 보인다면 세로 200px부터 측정한다. |
+| `useVisibleContent`는 각 축에서 대상과 뷰포트 중 작은 길이를 선택해 두 길이를 곱한다. | 높이 3,000px인 상세 패널을 높이 1,000px인 화면에서 가로로 모두 볼 수 있다면 세로 500px부터 측정한다. |
+| 실제 렌더 시점을 기록하는 이벤트에는 면적이나 시간 조건을 적용하지 않는다. | `onboarding_step_view`는 질문이 활성화될 때, `saved_result_view`는 저장 상세가 정상 렌더링될 때 기록한다. |
+
+아래는 `Analytics.Screen` 안에서 일반 요소를 관찰하는 예시다.
+
 ```tsx
 <Analytics.View
-  event="saved_result_view"
-  properties={{ result_type: 'comparison', channel_count: channelCount }}
+  event="comparison_metric_view"
+  properties={{ metric: 'impressions' }}
   viewKey={localRevision}
 >
   {(ref) => <article ref={ref}>{content}</article>}
 </Analytics.View>
 ```
+
+면적이 기준 미만이 되거나 탭이 숨겨지거나 DOM 대상이 교체되면 진행 중인 측정을 취소한다. 다시 조건을 충족할 때부터 500ms를 잰다. `viewKey`와 `useVisibleContent`의 콘텐츠 키는 중복 방지에만 사용하고 이벤트에 포함하지 않는다.
+
+면적 판정에는 `IntersectionObserver`가 알려 주는 교차 영역을 사용한다. 다른 요소에 가려졌는지, 투명한지는 확인하지 않는다. 관찰을 지원하지 않거나 면적이 0이면 노출 이벤트를 보내지 않는다.
 
 ## 헬스체크
 
@@ -188,7 +204,7 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - `recommendation_view`는 신규 추천 결과의 헤더가 500ms 이상 보였을 때 한 번 기록한다. 저장 추천 상세는 포함하지 않는다. 결과 목록 재조회로 중복 기록하지 않는다.
 - 비교 선택은 `recommendation_compare_add`, `recommendation_compare_remove`, `recommendation_compare_limit_reach`로 구분한다. `channel_id`는 API 채널 카탈로그 ID, `rank`는 목록의 1부터 시작하는 위치, `selected_count`는 동작 후 선택 수다. 저장 추천에서 열었으면 `entry_point=saved_result`다. 선택만으로 기존 `channel_comparison_started`는 보내지 않는다.
 - `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다.
-- 노출은 대상과 화면에서 확인 가능한 영역의 겹치는 면적이 절반 이상인 상태가 500ms 지속될 때다. 화면보다 긴 콘텐츠도 화면에 표시 가능한 영역을 기준으로 한다. 비활성 탭에서는 타이머를 중단한다.
+- 추천 헤더와 상세 패널은 `useVisibleContent`로 화면에 표시 가능한 면적을 기준으로 측정한다. 모달에서 첫 노출이 확인되면 상세 이벤트를 탭 이벤트보다 먼저 기록한다. 탭을 바꾸면 이전 패널의 퇴장 애니메이션 중에는 측정하지 않는다.
 
 ### 저장 결과 재열람 계측
 

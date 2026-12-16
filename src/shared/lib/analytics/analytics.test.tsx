@@ -97,7 +97,15 @@ function setupView() {
       constructor(callback: IntersectionObserverCallback) {
         emit = (ratio) =>
           callback(
-            [{ isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry],
+            [
+              {
+                isIntersecting: ratio > 0,
+                intersectionRatio: ratio,
+                boundingClientRect: { width: 800, height: 3000 },
+                intersectionRect: { width: 800, height: ratio * 3000 },
+                rootBounds: { width: 1000, height: 1000 },
+              } as IntersectionObserverEntry,
+            ],
             this as unknown as IntersectionObserver,
           );
       }
@@ -168,7 +176,7 @@ it('50% 이상 연속 500ms 노출된 경우 최신 속성으로 한 번만 전�
 it('비활성 탭에서 측정을 끊고 복귀 시 다시 관찰하며 언마운트 시 타이머를 정리한다', () => {
   const { capture, emit, advance, visible, unmount, disconnect, rerender, view } = setupView();
   emit(1);
-  advance(400);
+  advance(300);
   visible('hidden');
   advance(800);
   visible('visible');

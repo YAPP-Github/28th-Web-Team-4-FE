@@ -5,6 +5,7 @@ import {
   AnimatePresence,
   MotionConfig,
   motion,
+  useIsPresent,
   useReducedMotion,
   type Transition,
   type Variants,
@@ -269,6 +270,9 @@ function TrackedDetailPanel({
   detailViewed: { current: boolean };
 }) {
   const client = useQueryClient();
+  // 탭 전환 중 AnimatePresence가 남겨 둔 이전 패널은 관찰하지 않는다.
+  const isPresent = useIsPresent();
+  const observationKey = isPresent ? tab : 'exiting';
   const ref = useVisibleContent(() => {
     if (!detailViewed.current && analytics.rank > 0) {
       detailViewed.current = true;
@@ -291,9 +295,9 @@ function TrackedDetailPanel({
         is_logged_in: analytics.isLoggedIn,
       },
     });
-  }, tab);
+  }, observationKey);
   return (
-    <div ref={ref}>
+    <div ref={isPresent ? ref : undefined}>
       <ChannelDetailTabPanel tab={tab} channel={channel} />
     </div>
   );
