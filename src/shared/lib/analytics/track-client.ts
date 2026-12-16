@@ -5,9 +5,11 @@
 import { sendGAEvent } from '@next/third-parties/google';
 import posthog from 'posthog-js';
 
+import { posthogReady } from './posthog-ready';
 import { getClientAnalyticsConfig } from './analytics-config';
 import {
   ANALYTICS_EVENT_REGISTRY,
+  type AnalyticsEvent,
   type AnalyticsEventDefinition,
   type AnalyticsEventKey,
   type AnalyticsEventProperties,
@@ -25,6 +27,12 @@ export function trackClientEvent<
   EventKey extends AnalyticsEventKey,
   Properties extends AnalyticsEventProperties<NoInfer<EventKey>>,
 >(eventKey: EventKey, properties: ExactAnalyticsEventProperties<EventKey, Properties>): void {
+  // 제네릭 호출부에서 검증한 이름과 속성을 판별 유니온으로 묶는다.
+  sendAnalyticsEvent({ name: eventKey, properties } as AnalyticsEvent);
+}
+
+/** 직접 호출과 QueryClient 수집기 모두 같은 전송 정책을 사용한다. */
+export function sendAnalyticsEvent({ name: eventKey, properties }: AnalyticsEvent): void {
   const analyticsConfig = getClientAnalyticsConfig();
 
   if (!analyticsConfig.enabled) {
@@ -39,7 +47,12 @@ export function trackClientEvent<
     feature_area: definition.featureArea,
   };
 
-  if ('posthogEventName' in definition) {
+  const comparisonStart = eventKey === 'channel_comparison_started';
+  if (
+    'posthogEventName' in definition &&
+    posthogReady &&
+    (!comparisonStart || properties.attempt_id)
+  ) {
     try {
       posthog.capture(definition.posthogEventName, propertiesWithMetadata);
     } catch {
@@ -47,9 +60,20 @@ export function trackClientEvent<
     }
   }
 
-  if ('ga4EventName' in definition) {
+  if (
+    'ga4EventName' in definition &&
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID &&
+    typeof window !== 'undefined' &&
+    Array.isArray(window.dataLayer)
+  ) {
     try {
-      sendGAEvent('event', definition.ga4EventName, propertiesWithMetadata);
+      sendGAEvent(
+        'event',
+        definition.ga4EventName,
+        comparisonStart
+          ? { selected_channel_count: properties.selected_channel_count }
+          : propertiesWithMetadata,
+      );
     } catch {
       // 분석 실패가 이후 화면 이동과 저장 완료 처리를 막지 않도록 격리한다.
     }

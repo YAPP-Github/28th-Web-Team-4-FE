@@ -13,29 +13,24 @@ import type {
 } from '@/shared/api/generated';
 import { server } from '@/shared/api/mocks/server';
 
+import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { ComparePage } from './compare-page';
 import { CompareResultPage } from './compare-result-page';
 
-const {
-  authSessionState,
-  pushMock,
-  replaceMock,
-  showToastMock,
-  showWarningToastMock,
-  trackClientEventMock,
-} = vi.hoisted(() => ({
-  authSessionState: {
-    value: {
-      authenticated: true,
-      accessTokenExpiresAt: Date.now() + 60_000,
-    } as { authenticated: false } | { authenticated: true; accessTokenExpiresAt: number },
-  },
-  pushMock: vi.fn<(href: string) => void>(),
-  replaceMock: vi.fn<(href: string) => void>(),
-  showToastMock: vi.fn<(options: unknown) => void>(),
-  showWarningToastMock: vi.fn<(description: string, options?: { id?: string }) => void>(),
-  trackClientEventMock: vi.fn<(event: string, properties?: Record<string, unknown>) => void>(),
-}));
+const { authSessionState, pushMock, replaceMock, showToastMock, showWarningToastMock } = vi.hoisted(
+  () => ({
+    authSessionState: {
+      value: {
+        authenticated: true,
+        accessTokenExpiresAt: Date.now() + 60_000,
+      } as { authenticated: false } | { authenticated: true; accessTokenExpiresAt: number },
+    },
+    pushMock: vi.fn<(href: string) => void>(),
+    replaceMock: vi.fn<(href: string) => void>(),
+    showToastMock: vi.fn<(options: unknown) => void>(),
+    showWarningToastMock: vi.fn<(description: string, options?: { id?: string }) => void>(),
+  }),
+);
 
 vi.mock('@/features/auth/session', () => ({
   useAuthSession: () => ({
@@ -63,9 +58,7 @@ vi.mock('@/shared/ui/toast', () => ({
   showWarningToast: showWarningToastMock,
 }));
 
-vi.mock('@/shared/lib/analytics/track-client', () => ({
-  trackClientEvent: trackClientEventMock,
-}));
+const capture = vi.fn<AnalyticsCapture>();
 
 vi.mock('motion/react', () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -257,6 +250,7 @@ function renderCompareRoute(
     },
   });
 
+  configureAnalyticsCapture(queryClient, capture);
   const NuqsTestingAdapter = withNuqsTestingAdapter({ searchParams, hasMemory: true, onUrlUpdate });
 
   function Wrapper({ children }: { children: ReactNode }) {
@@ -1030,8 +1024,15 @@ describe('ComparePage', () => {
     expect(pushMock).toHaveBeenCalledWith(
       '/compare/result?channels=channel-naver,channel-kakao,channel-meta',
     );
-    expect(trackClientEventMock).toHaveBeenCalledWith('channel_comparison_started', {
-      selected_channel_count: 3,
+    expect(capture).toHaveBeenCalledExactlyOnceWith({
+      name: 'channel_comparison_started',
+      properties: {
+        selected_channel_count: 3,
+        attempt_id: expect.any(String),
+        duration_ms: 0,
+        entry_point: 'compare',
+        variant: 'before',
+      },
     });
   });
 

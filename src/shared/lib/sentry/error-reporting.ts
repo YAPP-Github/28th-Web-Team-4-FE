@@ -28,12 +28,14 @@ function toReportableException(error: unknown): Error {
   return new Error('Unexpected non-Error exception.');
 }
 
-function getErrorStatus(error: unknown): number | undefined {
-  if (!isObject(error) || !('status' in error)) {
+export function getErrorStatus(error: unknown): number | undefined {
+  if (!isObject(error)) {
     return undefined;
   }
-
-  return typeof error.status === 'number' ? error.status : undefined;
+  return (
+    apiErrorMetadata.get(error)?.status ??
+    ('status' in error && typeof error.status === 'number' ? error.status : undefined)
+  );
 }
 
 export function captureException(error: unknown, tags: ErrorReportTags): void {
@@ -53,8 +55,7 @@ export function captureQueryError(error: unknown, operation: 'mutation' | 'query
     return;
   }
 
-  const metadata = isObject(error) ? apiErrorMetadata.get(error) : undefined;
-  const status = metadata?.status ?? getErrorStatus(error);
+  const status = getErrorStatus(error);
 
   if (status === undefined || status < 500) {
     return;

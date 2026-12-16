@@ -5,6 +5,10 @@
 
 /** 기존 화면 호출부와 운영 이벤트 이름을 유지하는 상수. 모든 값은 event map에 등록한다. */
 export const ANALYTICS_EVENTS = {
+  channelComparisonFailed: 'channel_comparison_failed',
+  channelComparisonFeedbackShown: 'channel_comparison_feedback_shown',
+  channelComparisonRendered: 'channel_comparison_rendered',
+  channelComparisonRouteEntered: 'channel_comparison_route_entered',
   /** 채널 비교 결과 저장 API가 성공한 시점 */
   channelComparisonResultSaved: 'channel_comparison_result_saved',
   /** 유효한 채널 선택을 마치고 비교 결과로 진입하는 시점 */
@@ -46,7 +50,7 @@ type AnalyticsEntryPoint =
   | 'direct';
 
 /** React 분석 Scope가 하위 이벤트에 제공하는 공통 속성. */
-export type AnalyticsScopeProperties = {
+type AnalyticsScopeProperties = {
   entry_point: AnalyticsEntryPoint;
   is_logged_in: boolean;
 };
@@ -197,6 +201,18 @@ type SimulationProperties = {
   channel_count: number;
 };
 
+type ComparisonAttemptProperties = {
+  attempt_id: string;
+  entry_point: 'compare' | 'recommend';
+  variant: 'before' | 'feedback' | 'skeleton' | 'route_prefetch' | 'after';
+  duration_ms: number;
+};
+
+// UUID 생성 실패 시 GA4에 선택 개수만 보낸다. 부분적인 시도 정보는 허용하지 않는다.
+type WithoutAttempt = { [K in keyof ComparisonAttemptProperties]?: never };
+
+type ComparisonTerminalProperties = ComparisonAttemptProperties & { repeated_click: boolean };
+
 /**
  * 내부 이벤트 key와 호출부가 전달해야 하는 속성의 정적 계약.
  * 공통 속성인 event_version, environment, feature_area는 tracker가 추가한다.
@@ -205,7 +221,16 @@ type AnalyticsEventMap = {
   /** 기존 운영 이벤트는 이름·필수 속성과 성공/검증 완료 시점을 유지한다. */
   recommend_onboarding_completed: { service_name_prefilled: boolean };
   simulator_run_started: { selected_channel_count: number };
-  channel_comparison_started: { selected_channel_count: number };
+  channel_comparison_started: { selected_channel_count: number } & (
+    | ComparisonAttemptProperties
+    | WithoutAttempt
+  );
+  channel_comparison_route_entered: ComparisonAttemptProperties;
+  channel_comparison_feedback_shown: ComparisonAttemptProperties;
+  channel_comparison_rendered: ComparisonTerminalProperties;
+  channel_comparison_failed: ComparisonTerminalProperties & {
+    failure_reason: 'cancelled' | 'api_error' | 'navigation_error' | 'timeout';
+  };
   recommendation_result_saved: { onboarding_migrated: boolean };
   simulation_result_saved: { channel_count: number };
   channel_comparison_result_saved: {
@@ -360,7 +385,13 @@ export type AnalyticsEventKey = keyof AnalyticsEventMap;
 
 /** 특정 이벤트 key가 허용하는 호출부 속성. */
 export type AnalyticsEventProperties<EventKey extends AnalyticsEventKey> =
-  AnalyticsEventMap[EventKey] & AnalyticsCommonEventProperties;
+  AnalyticsEventMap[EventKey] &
+    Omit<AnalyticsCommonEventProperties, keyof AnalyticsEventMap[EventKey]>;
+
+/** 수집기와 SDK 전송기 사이에서 이름과 속성의 대응 관계를 유지한다. */
+export type AnalyticsEvent<K extends AnalyticsEventKey = AnalyticsEventKey> = {
+  [Name in K]: { name: Name; properties: AnalyticsEventProperties<Name> };
+}[K];
 
 /** 이벤트별 허용 key 밖의 속성을 변수 객체에서도 거부하는 exact-property 계약. */
 export type ExactAnalyticsEventProperties<
@@ -431,6 +462,16 @@ export const ANALYTICS_EVENT_REGISTRY = {
   recommend_onboarding_completed: createBothEvent('recommend_onboarding_completed', 'onboarding'),
   simulator_run_started: createBothEvent('simulator_run_started', 'simulation'),
   channel_comparison_started: createBothEvent('channel_comparison_started', 'comparison'),
+  channel_comparison_route_entered: createPostHogEvent(
+    'channel_comparison_route_entered',
+    'comparison',
+  ),
+  channel_comparison_feedback_shown: createPostHogEvent(
+    'channel_comparison_feedback_shown',
+    'comparison',
+  ),
+  channel_comparison_rendered: createPostHogEvent('channel_comparison_rendered', 'comparison'),
+  channel_comparison_failed: createPostHogEvent('channel_comparison_failed', 'comparison'),
   recommendation_result_saved: createBothEvent('recommendation_result_saved', 'recommendation'),
   simulation_result_saved: createBothEvent('simulation_result_saved', 'simulation'),
   channel_comparison_result_saved: createBothEvent('channel_comparison_result_saved', 'comparison'),

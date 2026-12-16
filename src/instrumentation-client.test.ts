@@ -75,6 +75,7 @@ describe('instrumentation-client', () => {
 
     await expect(import('./instrumentation-client')).resolves.toBeDefined();
 
+    expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(false);
     expect(posthogRegisterMock).not.toHaveBeenCalled();
     expect(sentryInitMock).toHaveBeenCalledOnce();
     expect(registerSentryApiErrorInterceptorMock).toHaveBeenCalledOnce();
@@ -87,6 +88,7 @@ describe('instrumentation-client', () => {
   it('활성 환경에서 PostHog를 초기화하고 환경을 공통 속성으로 등록한다', async () => {
     await import('./instrumentation-client');
 
+    expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(true);
     expect(posthogInitMock).toHaveBeenCalledOnce();
     expect(posthogInitMock).toHaveBeenCalledWith('ph_test', {
       api_host: '/ingest',
@@ -112,6 +114,7 @@ describe('instrumentation-client', () => {
     await import('./instrumentation-client');
 
     expect(posthogInitMock).not.toHaveBeenCalled();
+    expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(false);
     expect(posthogRegisterMock).not.toHaveBeenCalled();
     expect(sentryInitMock).toHaveBeenCalledOnce();
     expect(registerSentryApiErrorInterceptorMock).toHaveBeenCalledOnce();
@@ -123,6 +126,7 @@ describe('instrumentation-client', () => {
     await import('./instrumentation-client');
 
     expect(posthogInitMock).not.toHaveBeenCalled();
+    expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(false);
     expect(posthogRegisterMock).not.toHaveBeenCalled();
   });
 });

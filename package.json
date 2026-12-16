@@ -19,6 +19,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test": "vitest",
+    "test:e2e:comparison-analytics": "node scripts/test-comparison-analytics.mts",
     "test:ci": "vitest --run",
     "test:coverage": "node --run test:coverage:unit",
     "test:coverage:unit": "vitest --run --coverage --project unit --coverage.reportsDirectory=coverage/unit",
@@ -28,7 +29,9 @@
     "rules:sync": "node scripts/sync-rules.mjs",
     "openapi-ts": "openapi-ts",
     "knip": "knip --include nsExports,nsTypes --no-config-hints && knip --cycles --no-config-hints",
-    "knip:ci": "knip --include nsExports,nsTypes --no-config-hints --reporter github-actions && knip --cycles --no-config-hints --reporter github-actions"
+    "knip:ci": "knip --include nsExports,nsTypes --no-config-hints --reporter github-actions && knip --cycles --no-config-hints --reporter github-actions",
+    "desktop:dev": "node scripts/desktop-dev.mts",
+    "desktop:build": "tauri build --target aarch64-apple-darwin"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -50,6 +53,7 @@
     "nuqs": "^2.9.4",
     "overlay-kit": "^1.9.0",
     "posthog-js": "^1.396.6",
+    "prom-client": "^15.1.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-error-boundary": "^6.1.2",
@@ -70,6 +74,7 @@
     "@storybook/addon-vitest": "^10.4.1",
     "@storybook/nextjs-vite": "^10.4.1",
     "@tailwindcss/postcss": "^4.3.0",
+    "@tauri-apps/cli": "^2.11.4",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",

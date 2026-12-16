@@ -2,7 +2,7 @@
 
 제품 행동 이벤트의 속성 타입과 전송 대상은 `src/shared/lib/analytics/events.ts`의 `AnalyticsEventMap`, `ANALYTICS_EVENT_REGISTRY`에서 관리한다. 호출부는 `trackClientEvent`를 사용하며, registry가 PostHog·GA4 전송 여부와 실제 전송 이름을 결정한다.
 
-기존 화면에 적용된 6개 이벤트는 이름·필수 속성·발생 시점과 양쪽 전송을 유지한다. 모든 명시적 이벤트에는 tracker가 `event_version`, `environment`, `feature_area`를 추가한다. `entry_point`, `is_logged_in`은 선택적 공통 속성이며, 개별 이벤트 계약에서 필수로 지정한 경우에는 반드시 전달한다.
+비교 전환 5종은 QueryClient별 수집기를 거쳐 같은 전송 함수를 사용한다. GA4 비교 시작에는 선택 개수만 보낸다. 그 외 전송에는 tracker가 `event_version`, `environment`, `feature_area`를 추가한다. `entry_point`, `is_logged_in`은 선택적 공통 속성이며, 개별 이벤트 계약에서 필수로 지정한 경우에는 반드시 전달한다.
 
 분석 SDK 오류는 제품 흐름에 영향을 주지 않도록 도구별로 격리한다. 이메일, 서비스명, 사용자 입력값 등 식별 가능하거나 자유 형식인 값은 이벤트 속성으로 보내지 않는다.
 
@@ -12,14 +12,17 @@
 | --- | --- | --- | --- |
 | `recommend_onboarding_completed` | 추천 온보딩 제출 API 성공 | `service_name_prefilled: boolean` | PostHog, GA4 |
 | `simulator_run_started` | 유효한 채널 선택을 마치고 시뮬레이션 결과로 이동 | `selected_channel_count: number` | PostHog, GA4 |
-| `channel_comparison_started` | 유효한 채널 선택을 마치고 비교 결과로 이동 | `selected_channel_count: number` | PostHog, GA4 |
+| `channel_comparison_started` | 채널 3개 선택 후 첫 비교 클릭 | 공통 속성, `selected_channel_count: number` | PostHog, GA4(선택 개수만) |
+| `channel_comparison_route_entered` | 대상과 일치하는 결과 페이지 커밋 | 공통 속성 | PostHog |
+| `channel_comparison_feedback_shown` | 첫 로딩·카드·오류 화면 표시 | 공통 속성 | PostHog |
+| `channel_comparison_rendered` | 선택한 3개 카드 표시 완료 | 공통 속성, `repeated_click: boolean` | PostHog |
+| `channel_comparison_failed` | 실패, 취소 또는 시간 초과 | 공통 속성, `repeated_click: boolean`, `failure_reason` | PostHog |
 | `recommendation_result_saved` | 추천 결과 저장 API 성공 | `onboarding_migrated: boolean` | PostHog, GA4 |
 | `simulation_result_saved` | 시뮬레이션 결과 저장 API 성공 | `channel_count: number` | PostHog, GA4 |
 | `channel_comparison_result_saved` | 채널 비교 결과 저장 API 성공 | `channel_count: number`, `save_source: 'service_name' \| 'onboarding'` | PostHog, GA4 |
 
 시작 이벤트는 입력 검증을 통과한 뒤 결과 화면으로 이동할 때 한 번 기록한다. 저장 이벤트는 API의 성공 콜백에서만 기록하므로 실패한 저장은 집계하지 않는다.
 
-`health_check_requested`는 제품 분석에서 제거했다. 헬스체크는 외부 분석 서비스에 의존하지 않고 기존 200 응답을 반환한다. 기존 PostHog 대시보드의 헬스체크 필터/집계 정리는 별도 운영 작업이다.
 
 ## 기반 계약과 후속 계측
 
@@ -41,26 +44,47 @@ event key가 속성 타입을 결정한다. 필수 속성 누락, 잘못된 enum
 
 SDK 호출은 각각 `try/catch`로 격리한다. PostHog 실패가 GA4 전송을 막지 않고, 어느 SDK의 동기 예외도 저장 완료 처리나 화면 이동에 전파하지 않는다. 런타임 sanitizer나 key 검사, nullish 제거, 예산 변환은 수행하지 않는다. `any` 또는 타입 단언으로 호출부 검사를 우회하지 않는다.
 
-### 클릭과 Context
+## 헬스체크
 
-```tsx
-import { Analytics } from '@/shared/lib/analytics/analytics';
+공개 헬스체크는 외부 분석 호출 없이 200을 반환하고 내부 ECS 헬스체크는 204를 반환한다. 서버 SDK와 `health_check_requested` 전송을 제거했다. 브라우저는 기존 `/ingest` 프록시를 사용한다.
 
-<Analytics.Scope entryPoint="recommendation" isLoggedIn={isLoggedIn}>
-  <Analytics.Click
-    event="channel_detail_view"
-    properties={{ channel_id: channelId, rank: 1 }}
-  >
-    <button type="button" onClick={openChannelDetail}>상세 보기</button>
-  </Analytics.Click>
-</Analytics.Scope>;
-```
+## 채널 비교 전환
 
-후속 클릭 계측의 사용 예시다. Scope가 `entry_point`, `is_logged_in`을 제공하므로 Click의 properties에서는 두 값을 중복 지정할 수 없다. 가까운 Scope의 두 값을 사용하며 중첩 Scope는 부모 값을 누적하지 않는다. Scope 밖에서 Click을 사용하면 오류가 발생한다.
+[CHA-196](https://linear.app/chaesozip/issue/CHA-196)에서 [채널 비교 전환 성능 대시보드](https://us.posthog.com/project/497395/dashboard/2513598)의 기존 차트 15개에 맞춰 기록한다. 비교 결과 저장은 별도 이벤트다.
 
-Click은 단일 React element의 `onClick`을 합성하며 DOM wrapper를 추가하지 않는다. 커스텀 자식 컴포넌트는 받은 `onClick`을 실제 클릭 요소에 연결해야 한다. 기존 handler를 먼저 실행한 뒤 로깅하므로 handler가 예외를 던지면 로깅도 실행되지 않는다. handler 안에서 조건부로 행동을 취소하거나 검증 결과가 결정되는 경우에는 적절한 분기에서 tracker를 직접 호출한다. 저장 성공·실패와 비동기 결과는 성공·실패 콜백에서 기록한다.
+| PostHog 공통 속성 | 의미 |
+| --- | --- |
+| `attempt_id` | 유효한 클릭마다 시작한 시도를 식별하는 무작위 UUID. 같은 전환의 모든 이벤트에서 공유한다. |
+| `entry_point` | 전체 비교는 `compare`, 일반·저장된 추천 결과는 `recommend` |
+| `variant` | 최초 배포는 `before`. 후속 배포에서 실제 변경에 맞춰 `feedback`, `skeleton`, `route_prefetch`, `after`로 변경한다. |
+| `duration_ms` | 첫 클릭 핸들러 진입 시점부터 `performance.now()`로 계산한 누적 밀리초. 숫자로 반올림하며 시작 값은 0이다. |
 
-명령형 `trackClientEvent`는 React Context를 자동으로 읽지 않는다. 필요한 공통 속성은 호출자가 전달한다. `useMemo`, event path, 별도의 클릭 이벤트 key 목록은 사용하지 않는다.
+### 측정 시점과 종료
+
+- `before`에서는 같은 대상의 연타에도 기존 이동 호출을 유지한다. 최초 시각과 UUID는 유지하고 종료 이벤트에 `repeated_click=true`를 보낸다. 반복 입력과 중복 네트워크 요청은 별개다.
+- 유효한 결과 화면의 커밋에서 라우트 진입을 기록한다. 첫 피드백과 완료는 커밋 이후 첫 `requestAnimationFrame` 시각으로 근사한다. 실제 픽셀 표시 시각과 차이가 날 수 있다. 빈 fallback과 채널 변경 중 이전 데이터는 완료로 세지 않는다.
+- 로딩 없이 카드가 바로 표시되면 첫 피드백과 완료를 같은 시각에 기록한다.
+- 각 시도는 `rendered` 또는 `failed`로 한 번만 종료한다. 다음 비교 클릭에는 새 UUID를 부여한다. 직접 진입, 새로고침 후 복원, 저장된 비교 상세, 결과 내부 채널 교체와 단순 API 재조회는 새 시도를 만들지 않는다.
+- 계측에는 시간 제한을 두지 않는다. 30초를 넘긴 성공도 실제 표시 시간으로 집계하며, 지연 기준은 PostHog에서 duration_ms로 분석한다. 완료·실패·이탈 신호가 없는 시도는 미완료로 남는다.
+
+| `failure_reason` | 판정 |
+| --- | --- |
+| `cancelled` | 뒤로 가기, 다른 화면 이동, 진행 중 대상 교체 또는 `pagehide`. 단순 탭 전환은 제외한다. |
+| `api_error` | 타임아웃을 제외한 기존 쿼리 재시도 종료 후 최종 오류 또는 요청한 세 카드를 구성할 수 없는 결과 |
+| `navigation_error` | 라우터 호출 예외 또는 비교 결과 라우트 오류 경계 진입 |
+| `timeout` | 재시도 종료 후 최종 요청이 HTTP 408·504 또는 TimeoutError로 실패한 경우 |
+
+### 구현과 확인
+
+`features/channel-comparison/model/analytics.ts`에서 허용 속성만 추출한다. 내부 쿼리 키, 채널·온보딩·사용자 ID, URL, 입력값, 원문 오류는 커스텀 속성으로 전송하지 않는다. UUID 생성에 실패하면 상세 이벤트를 생략한다. Sentry에서는 기존 자동 라우팅 트레이스를 사용하며 비교 전용 속성을 추가하지 않는다.
+
+`node --run test:e2e:comparison-analytics`로 Chromium에서 검증한다. Doppler dev 설정과 3000~3004 중 빈 포트를 사용한다. 로컬 모의 API가 추천 서버 prefetch와 비교 조회를 처리한다. 개발 서버에서 테스트 실행 플래그가 설정된 경우에만 Playwright 수집기를 연결하고 외부 분석 요청을 차단한다. 이 결과는 운영 성능 표본에 포함하지 않는다.
+
+[CHA-197](https://linear.app/chaesozip/issue/CHA-197)에서 배포 시각(UTC·한국 시간)과 커밋 SHA를 남기고 다음을 확인한다.
+
+1. 배포일에 `chaeso-zip.com`과 `www.chaeso-zip.com`의 Live events에서 두 진입점의 UUID, 이벤트 순서, 속성 타입과 종료 중복을 대조한다.
+2. 하루 뒤 진입점·단계·기기·브라우저 필터와 P50/P90/P95를 확인한다. 시작 건수 차트는 이벤트 수를 세며 비율 차트는 시작이 있는 고유 UUID를 분모로 쓴다. 취소는 실패율의 분자에서 제외한다.
+3. 3일 뒤 미완료 시도와 일별 표본을 확인한다. 브라우저 강제 종료, 전송 누락 또는 조회 기간 경계 때문에 종료 이벤트가 없을 수 있다. 7일 기준으로 집계하고 표본이 부족하면 가능한 범위에서 14일까지 확장한다. 빈 차트의 0은 측정값으로 해석하지 않는다.
 
 ## 환경 변수
 
@@ -77,14 +101,14 @@ Click은 단일 React element의 `onClick`을 합성하며 DOM wrapper를 추가
 
 헬스체크가 유일한 사용처였던 서버 PostHog client와 `posthog-node` 의존성도 제거했다. `NEXT_PUBLIC_POSTHOG_HOST`는 현재 코드에서 사용하지 않으며, 브라우저는 기존 `/ingest` 프록시로 전송한다. Doppler의 기존 값은 이 작업에서 삭제하지 않는다.
 
-PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. 기존 autocapture·pageview·replay 설정은 유지한다. GA의 자동 pageview에 별도의 environment 속성을 추가하는 설정은 이번 범위에 포함하지 않는다.
+PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. loaded 완료 전에는 명시적 이벤트를 전송하지 않는다. GA4는 측정 ID와 dataLayer가 모두 준비되었을 때만 호출한다. 기존 autocapture·pageview·replay 설정은 유지한다. GA의 자동 pageview에 별도의 environment 속성을 추가하는 설정은 이번 범위에 포함하지 않는다.
 
 ### 배포와 복구
 
-- 배포 **빌드 전에** Doppler에서 `NEXT_PUBLIC_ANALYTICS_ENVIRONMENT`를 명시한다. 기존 배포에는 없던 값이므로, 누락한 채 배포하면 운영 수집이 중단된다. 이 저장소 작업에서는 Doppler 설정을 변경하지 않는다.
+- 배포 **빌드 전에** Doppler에서 `NEXT_PUBLIC_ANALYTICS_ENVIRONMENT`를 명시한다. 기존 배포에는 없던 값이므로, 누락한 채 배포하면 운영 수집이 중단된다. cd-seoul은 production 값과 두 도구의 키가 있는지 확인한 뒤 빌드한다. 설정값은 출력하지 않는다.
 - `NEXT_PUBLIC_*`는 빌드에 고정된다. 환경을 바꾸려면 해당 환경값으로 다시 빌드·배포한다. staging은 별도 PostHog 프로젝트와 GA4 stream/property를 사용하는 것을 권장하며, 실제 분리 여부는 배포 담당자가 확인한다.
 - 적용 후 기존 6개 이벤트를 각각 한 번 발생시켜 이름·필수 속성·발생 횟수·metadata와 양쪽 수신을 확인한다. SDK mock 테스트는 실제 수집 성공을 보장하지 않는다.
-- 문제가 있으면 기존 배포 artifact로 되돌릴 수 있다. 이번 변경은 기존 이벤트 이름이나 수집 데이터를 삭제하지 않으므로 기존 대시보드를 유지할 수 있다. 이전 artifact로 복구하면 기존 헬스체크 계측과 환경 정책도 복원된다.
+- 문제가 있으면 기존 배포 artifact로 되돌릴 수 있다. 이번 변경은 기존 이벤트 이름이나 수집 데이터를 삭제하지 않으므로 기존 대시보드를 유지할 수 있다. 헬스체크 분리 이후 빌드한 artifact로 복구하면 서버 분석 없이 이전 브라우저 환경 정책을 적용할 수 있다.
 
 ## 콘솔 설정
 
@@ -110,4 +134,4 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - 신규 이벤트는 `AnalyticsEventMap`과 `ANALYTICS_EVENT_REGISTRY`에 함께 등록한다. typed event key 문자열로 호출할 수 있다. `ANALYTICS_EVENTS`는 기존 화면 호출부를 유지하기 위한 상수이며 값은 event map의 key로 검증한다.
 - 이벤트를 추가하거나 속성을 바꾸면 이 문서의 카탈로그와 콘솔 설정을 함께 갱신한다.
 - 저장 이벤트는 성공 콜백에서만 호출한다.
-- 이메일, 서비스명, 원문 검색어, 오류 메시지, 온보딩/저장 결과 ID 등 사용자 식별값과 자유 형식 입력값을 속성에 포함하지 않는다. 계약에서 명시한 카탈로그 `channel_id`만 허용한다.
+- 이메일, 서비스명, 원문 검색어, 오류 메시지, 온보딩/저장 결과 ID 등 사용자 식별값과 자유 형식 입력값을 속성에 포함하지 않는다. 비교 시도별 무작위 UUID와 계약에서 명시한 카탈로그 `channel_id`만 허용한다.

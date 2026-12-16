@@ -1,7 +1,8 @@
 /** typed tracker의 destination 분기, alias와 환경 guard를 검증한다. */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setPostHogReady } from './posthog-ready';
 import { trackClientEvent } from './track-client';
 import { ANALYTICS_EVENTS } from './events';
 
@@ -28,7 +29,15 @@ vi.mock('./analytics-config', () => ({
 }));
 
 describe('trackClientEvent', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    setPostHogReady(false);
+  });
   beforeEach(() => {
+    setPostHogReady(true);
+    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-test');
+    vi.stubGlobal('dataLayer', []);
     captureMock.mockReset();
     sendGAEventMock.mockReset();
     getClientAnalyticsConfigMock.mockReturnValue({
@@ -38,12 +47,38 @@ describe('trackClientEvent', () => {
     });
   });
 
+  it('PostHog 초기화 실패 시 GA4만 사용한다', () => {
+    setPostHogReady(false);
+    trackClientEvent('login', { method: 'email' });
+    expect(captureMock).not.toHaveBeenCalled();
+    expect(sendGAEventMock).toHaveBeenCalledOnce();
+  });
+
+  it('GA4 ID 누락 또는 초기화 전에는 PostHog만 사용한다', () => {
+    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', undefined);
+    trackClientEvent('login', { method: 'email' });
+    vi.stubEnv('NEXT_PUBLIC_GA_MEASUREMENT_ID', 'G-test');
+    vi.stubGlobal('dataLayer', undefined);
+    trackClientEvent('login', { method: 'email' });
+    expect(sendGAEventMock).not.toHaveBeenCalled();
+    expect(captureMock).toHaveBeenCalledTimes(2);
+  });
+
   it('기존 운영 이벤트 6종의 이름과 속성을 양쪽 SDK에서 유지한다', () => {
     trackClientEvent(ANALYTICS_EVENTS.recommendOnboardingCompleted, {
       service_name_prefilled: true,
     });
     trackClientEvent(ANALYTICS_EVENTS.simulatorRunStarted, { selected_channel_count: 3 });
-    trackClientEvent(ANALYTICS_EVENTS.channelComparisonStarted, { selected_channel_count: 2 });
+    const attempt = {
+      attempt_id: 'uuid',
+      entry_point: 'recommend',
+      duration_ms: 0,
+      variant: 'after',
+    } as const;
+    trackClientEvent(ANALYTICS_EVENTS.channelComparisonStarted, {
+      ...attempt,
+      selected_channel_count: 2,
+    });
     trackClientEvent(ANALYTICS_EVENTS.recommendationResultSaved, { onboarding_migrated: false });
     trackClientEvent(ANALYTICS_EVENTS.simulationResultSaved, { channel_count: 3 });
     trackClientEvent(ANALYTICS_EVENTS.channelComparisonResultSaved, {
@@ -73,8 +108,12 @@ describe('trackClientEvent', () => {
         environment: 'staging',
         feature_area: featureArea,
       };
-      expect(captureMock).toHaveBeenCalledWith(event, payload);
-      expect(sendGAEventMock).toHaveBeenCalledWith('event', event, payload);
+      const isStart = event === 'channel_comparison_started';
+      expect(captureMock).toHaveBeenCalledWith(
+        event,
+        isStart ? { ...payload, ...attempt } : payload,
+      );
+      expect(sendGAEventMock).toHaveBeenCalledWith('event', event, isStart ? properties : payload);
     }
   });
 

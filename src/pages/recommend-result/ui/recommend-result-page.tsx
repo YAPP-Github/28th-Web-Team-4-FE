@@ -2,12 +2,11 @@
 
 import { useState, type JSX, type ReactNode } from 'react';
 import NumberFlow from '@number-flow/react';
-import { useRouter } from 'next/navigation';
 import { useReducedMotion } from 'motion/react';
 
 import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
 import {
-  createChannelComparisonHref,
+  useComparisonNavigation,
   isComparisonSelectionComplete,
 } from '@/features/channel-comparison';
 import { ChannelDetailContentSkeleton, openChannelDetailModal } from '@/features/channel-detail';
@@ -139,14 +138,11 @@ export function RecommendResultWithRecommendations({
   isGuest,
   onboardingId,
 }: RecommendResultWithRecommendationsProps): JSX.Element {
-  const router = useRouter();
   const serviceName = useRecommendOnboardingStore((state) => state.answer?.serviceName ?? '채소집');
   const recommendationsQuery = useRecommendations(onboardingId);
   const [activeOnboardingId, setActiveOnboardingId] = useState(onboardingId);
 
-  const handleCompare = (channelIds: readonly string[]): void => {
-    router.push(createChannelComparisonHref(channelIds, { onboardingId: activeOnboardingId }));
-  };
+  const handleCompare = useComparisonNavigation('recommend', activeOnboardingId);
 
   return (
     <>

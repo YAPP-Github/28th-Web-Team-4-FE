@@ -1,6 +1,7 @@
 import posthog from 'posthog-js';
 import * as Sentry from '@sentry/nextjs';
 
+import { setPostHogReady } from '@/shared/lib/analytics/posthog-ready';
 import { isProduction } from '@/lib/is-production';
 import { getClientAnalyticsConfig } from '@/shared/lib/analytics/analytics-config';
 import { registerSentryApiErrorInterceptor } from '@/shared/api/sentry-api-error-interceptor';
@@ -19,9 +20,11 @@ if (analyticsConfig.enabled && posthogProjectToken) {
       loaded: (client) => {
         // SDK 초기화 이후 첫 자동 pageview 전에 환경을 등록한다.
         client.register({ environment: analyticsConfig.environment });
+        setPostHogReady(true);
       },
     });
   } catch {
+    setPostHogReady(false);
     // PostHog 초기화 실패가 Sentry 초기화와 제품 시작을 막지 않도록 격리한다.
   }
 }

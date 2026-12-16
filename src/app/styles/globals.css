@@ -13,6 +13,34 @@
     monospace;
 }
 
+/* iOS 포커스 자동 확대를 피하면서 기존 입력 글자 크기와 줄 높이를 유지한다. */
+@utility onboarding-inputs {
+  /* 아이콘과 단위를 제외한 칸에서만 입력 너비를 보정한다. */
+  & :has(> input:is([name='serviceName'], [inputmode='decimal'], [type='search'])) {
+    @apply grid auto-cols-max grid-flow-col grid-cols-1 overflow-clip;
+  }
+
+  & :has(> input[type='search']) {
+    @apply grid-cols-[max-content_minmax(0,1fr)];
+  }
+
+  & input:is([name='serviceName'], [inputmode='decimal'], [type='search'], [inputmode='numeric']) {
+    @apply text-16 origin-left;
+    --input-scale: 0.875;
+    --input-leading: var(--leading-022);
+
+    width: calc(100% / var(--input-scale));
+    line-height: calc(var(--input-leading) / var(--input-scale));
+    letter-spacing: calc(var(--tracking-spacing-sm) / var(--input-scale));
+    transform: scale(var(--input-scale));
+  }
+
+  & input[inputmode='numeric'] {
+    --input-scale: 0.75;
+    --input-leading: var(--leading-018);
+  }
+}
+
 @utility animate-page-header-mobile-sidebar-enter {
   animation:
     page-header-mobile-sidebar-opacity-enter 150ms cubic-bezier(0.03, 0.4, 0.1, 1) both,

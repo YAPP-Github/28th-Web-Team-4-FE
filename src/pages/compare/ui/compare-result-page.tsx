@@ -9,6 +9,7 @@ import {
   useChannelComparisonResultQueryState,
 } from '@/features/channel-comparison';
 
+import { useComparisonResultTracking } from '@/pages/compare/model/use-comparison-result-tracking';
 import { useChannelComparison } from '@/pages/compare/api/use-channel-comparison';
 
 import { CompareResultChannelCards } from './compare-result-channel-cards';
@@ -59,6 +60,14 @@ function CompareResultWithQuery({
     onboardingId,
   });
 
+  const displayedChannels = comparisonQuery.data?.filter(({ id }) => channelIds.includes(id)) ?? [];
+  useComparisonResultTracking({
+    channelIds,
+    onboardingId,
+    query: comparisonQuery,
+    displayedChannels,
+  });
+
   const removeChannel = (channelId: string) => {
     if (channelIds.length !== 3) {
       return;
@@ -84,7 +93,6 @@ function CompareResultWithQuery({
     );
   }
 
-  const displayedChannels = comparisonQuery.data.filter(({ id }) => channelIds.includes(id));
   const isGuest = authSession?.authenticated === false;
   const channelCards = isGuest
     ? displayedChannels.map((channel) => ({ ...channel, matchRate: null }))
