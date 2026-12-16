@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { AnalyticsEvent } from '@/shared/lib/analytics/capture';
+import type { AnalyticsEvent } from '@/shared/lib/analytics/events';
 
 const origin = process.env.COMPARISON_TEST_ORIGIN;
 const api = '**/api/v1/channel-comparisons?*';
@@ -11,7 +11,7 @@ const entered = 'channel_comparison_route_entered';
 type Entry = 'compare' | 'recommend' | 'saved';
 
 type TestWindow = typeof window & {
-  comparisonEvents: AnalyticsEvent[];
+  comparisonEvents: { name: string; properties: Record<string, unknown> }[];
   captureComparisonTestEvent: (event: AnalyticsEvent) => void;
   throwOnCapture: boolean;
 };

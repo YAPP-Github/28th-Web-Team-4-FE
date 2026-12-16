@@ -1,10 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { AnalyticsEventName } from './events';
+import type { AnalyticsEvent, AnalyticsEventProperties } from './events';
 
-export type AnalyticsEvent = {
-  name: AnalyticsEventName;
-  properties?: Record<string, string | number | boolean>;
-};
 export type AnalyticsCapture = (event: AnalyticsEvent) => void;
 
 const collectors = new WeakMap<QueryClient, AnalyticsCapture>();
@@ -18,7 +14,19 @@ export function configureAnalyticsCapture(client: QueryClient, capture: Analytic
   };
 }
 
-export function captureAnalyticsEvent(client: QueryClient, event: AnalyticsEvent): void {
+type CheckedEvent<E extends AnalyticsEvent> = E extends AnalyticsEvent
+  ? {
+      properties: Record<
+        Exclude<keyof E['properties'], keyof AnalyticsEventProperties<E['name']>>,
+        never
+      >;
+    }
+  : never;
+
+export function captureAnalyticsEvent<const E extends AnalyticsEvent>(
+  client: QueryClient,
+  event: E & CheckedEvent<E>,
+): void {
   try {
     collectors.get(client)?.(event);
   } catch {

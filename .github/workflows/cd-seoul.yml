@@ -34,7 +34,15 @@ jobs:
           CDN_BASE_URL: ${{ vars.SEOUL_CDN_BASE_URL }}
         run: |
           export ASSET_PREFIX="${CDN_BASE_URL%/}/$RELEASE_ID"
-          doppler run -- node --run build
+          doppler run -- sh -ec '
+            if [ "$NEXT_PUBLIC_ANALYTICS_ENVIRONMENT" != production ] ||
+               [ -z "$NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN" ] ||
+               [ -z "$NEXT_PUBLIC_GA_MEASUREMENT_ID" ]; then
+              echo "::error::Check production analytics environment, PostHog token and GA4 measurement ID in Doppler"
+              exit 1
+            fi
+            exec node --run build
+          '
 
       - uses: aws-actions/configure-aws-credentials@v4.3.1
         with:

@@ -1,7 +1,7 @@
 import { StrictMode, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
-import { configureAnalyticsCapture, type AnalyticsEvent } from '@/shared/lib/analytics/capture';
+import { configureAnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { useComparisonNavigation } from './use-comparison-navigation';
 import { currentAttempt } from './comparison-attempt';
 
@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 const ids = ['alpha', 'beta', 'gamma'];
 function setup() {
   const client = new QueryClient();
-  const events: AnalyticsEvent[] = [];
+  const events: { name: string; properties: Record<string, unknown> }[] = [];
   configureAnalyticsCapture(client, (event) => events.push(event));
   const { result, unmount } = renderHook(() => useComparisonNavigation('compare'), {
     wrapper: ({ children }: { children: ReactNode }) => (

@@ -1,10 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
-import { ANALYTICS_EVENTS as events } from '@/shared/lib/analytics/events';
+import {
+  ANALYTICS_EVENTS as events,
+  type AnalyticsEvent,
+  type AnalyticsEventProperties,
+} from '@/shared/lib/analytics/events';
 
-export type ComparisonEntryPoint = 'compare' | 'recommend';
-type ComparisonVariant = 'before' | 'feedback' | 'skeleton' | 'route_prefetch' | 'after';
-export type ComparisonFailureReason = 'cancelled' | 'api_error' | 'navigation_error' | 'timeout';
+type Failure = AnalyticsEventProperties<'channel_comparison_failed'>;
+export type ComparisonEntryPoint = Failure['entry_point'];
+type ComparisonVariant = Failure['variant'];
+export type ComparisonFailureReason = Failure['failure_reason'];
 
 export type AttemptMetrics = {
   attemptId: string;
@@ -24,24 +29,13 @@ function properties(attempt: AttemptMetrics, durationMs: number) {
   };
 }
 
-type CommonProperties = ReturnType<typeof properties>;
-type TerminalProperties = CommonProperties & { repeated_click: boolean };
-type ComparisonAnalyticsEvent =
-  | {
-      name: typeof events.channelComparisonStarted;
-      properties: CommonProperties & { selected_channel_count: number };
-    }
-  | {
-      name:
-        | typeof events.channelComparisonFeedbackShown
-        | typeof events.channelComparisonRouteEntered;
-      properties: CommonProperties;
-    }
-  | { name: typeof events.channelComparisonRendered; properties: TerminalProperties }
-  | {
-      name: typeof events.channelComparisonFailed;
-      properties: TerminalProperties & { failure_reason: ComparisonFailureReason };
-    };
+type ComparisonAnalyticsEvent = AnalyticsEvent<
+  | typeof events.channelComparisonStarted
+  | typeof events.channelComparisonRouteEntered
+  | typeof events.channelComparisonFeedbackShown
+  | typeof events.channelComparisonRendered
+  | typeof events.channelComparisonFailed
+>;
 
 export function captureComparisonEvent(client: QueryClient, event: ComparisonAnalyticsEvent) {
   captureAnalyticsEvent(client, event);

@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { configureAnalyticsCapture, type AnalyticsEvent } from '@/shared/lib/analytics/capture';
+import { configureAnalyticsCapture } from '@/shared/lib/analytics/capture';
 import {
   startComparisonAttempt,
   failComparisonAttempt,
@@ -11,7 +11,7 @@ import {
 const input = { channelIds: ['a', 'b', 'c'], onboardingId: null };
 function setup() {
   const client = new QueryClient();
-  const events: AnalyticsEvent[] = [];
+  const events: { name: string; properties: Record<string, unknown> }[] = [];
   configureAnalyticsCapture(client, (event) => events.push(event));
   const start = () => startComparisonAttempt(client, input, 'compare', performance.now());
   const id = start();

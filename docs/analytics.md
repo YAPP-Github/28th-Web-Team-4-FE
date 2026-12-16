@@ -1,10 +1,12 @@
 # 제품 분석 이벤트
 
-제품 행동 이벤트의 이름과 발생 조건은 `src/shared/lib/analytics/events.ts`를 단일 소스로 사용한다. 클라이언트 이벤트는 프로덕션에서만 `trackClientEvent`를 통해 전송한다. 비교 전환 5개는 도메인에서 생성한 이벤트를 앱이 등록한 수집기에 전달한다. 그 외의 클라이언트 이벤트는 기존처럼 PostHog와 GA4에 같은 이름과 속성으로 보낸다.
+제품 행동 이벤트의 속성 타입과 전송 대상은 `src/shared/lib/analytics/events.ts`의 `AnalyticsEventMap`, `ANALYTICS_EVENT_REGISTRY`에서 관리한다. 호출부는 `trackClientEvent`를 사용하며, registry가 PostHog·GA4 전송 여부와 실제 전송 이름을 결정한다.
+
+비교 전환 5종은 QueryClient별 수집기를 거쳐 같은 전송 함수를 사용한다. GA4 비교 시작에는 선택 개수만 보낸다. 그 외 전송에는 tracker가 `event_version`, `environment`, `feature_area`를 추가한다. `entry_point`, `is_logged_in`은 선택적 공통 속성이며, 개별 이벤트 계약에서 필수로 지정한 경우에는 반드시 전달한다.
 
 분석 SDK 오류는 제품 흐름에 영향을 주지 않도록 도구별로 격리한다. 이메일, 서비스명, 사용자 입력값 등 식별 가능하거나 자유 형식인 값은 이벤트 속성으로 보내지 않는다.
 
-## 이벤트 카탈로그
+## 현재 화면에 적용된 이벤트
 
 | 이벤트 | 발생 조건 | 속성 | 전송 대상 |
 | --- | --- | --- | --- |
@@ -21,11 +23,34 @@
 
 시작 이벤트는 입력 검증을 통과한 뒤 결과 화면으로 이동할 때 한 번 기록한다. 저장 이벤트는 API의 성공 콜백에서만 기록하므로 실패한 저장은 집계하지 않는다.
 
+
+## 기반 계약과 후속 계측
+
+event map에는 후속 계측용 PRD 이벤트도 정의되어 있다. 예를 들어 `login`, `tutorial_complete`, `channel_detail_view`는 계약이 준비된 상태이며, 이번 통합에서 화면에 새 호출을 추가하지 않는다. `channel_detail_view`의 GA4 alias는 `select_content`이고 `comparison_search` 같은 상세 행동은 PostHog에만 전송한다. 전체 destination은 registry를 기준으로 확인한다.
+
+`channel_comparison_started`와 `channel_comparison_start`처럼 비슷한 이름은 자동 alias가 아니다. 기존 화면에서는 위 카탈로그의 이벤트를 계속 사용한다. 같은 행동에서 기존 이벤트와 PRD 이벤트를 동시에 호출하지 않는다. 이름·속성·destination 전환은 대시보드와 GA4 Key event 영향, 적용 시점을 검토한 후 별도로 진행한다.
+
+## 호출 방법
+
+### 성공·검증 완료 이벤트
+
+```ts
+trackClientEvent(ANALYTICS_EVENTS.simulationResultSaved, {
+  channel_count: simulationResult.items.length,
+});
+```
+
+event key가 속성 타입을 결정한다. 필수 속성 누락, 잘못된 enum, 미등록 key는 컴파일 단계에서 거부한다. 객체를 변수로 전달해도 미등록 key를 검사한다. 속성이 없는 이벤트에는 `{}`를 전달한다.
+
+SDK 호출은 각각 `try/catch`로 격리한다. PostHog 실패가 GA4 전송을 막지 않고, 어느 SDK의 동기 예외도 저장 완료 처리나 화면 이동에 전파하지 않는다. 런타임 sanitizer나 key 검사, nullish 제거, 예산 변환은 수행하지 않는다. `any` 또는 타입 단언으로 호출부 검사를 우회하지 않는다.
+
+## 헬스체크
+
 공개 헬스체크는 외부 분석 호출 없이 200을 반환하고 내부 ECS 헬스체크는 204를 반환한다. 서버 SDK와 `health_check_requested` 전송을 제거했다. 브라우저는 기존 `/ingest` 프록시를 사용한다.
 
 ## 채널 비교 전환
 
-[CHA-196](https://linear.app/chaesozip/issue/CHA-196)에서 [채널 비교 전환 성능 대시보드](https://us.posthog.com/project/497395/dashboard/2513598)의 기존 차트 16개에 맞춰 기록한다. 비교 결과 저장은 별도 이벤트다.
+[CHA-196](https://linear.app/chaesozip/issue/CHA-196)에서 [채널 비교 전환 성능 대시보드](https://us.posthog.com/project/497395/dashboard/2513598)의 기존 차트 15개에 맞춰 기록한다. 비교 결과 저장은 별도 이벤트다.
 
 | PostHog 공통 속성 | 의미 |
 | --- | --- |
@@ -69,6 +94,21 @@
 | --- | --- |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | PostHog 프로젝트 토큰 |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | GA4 측정 ID |
+| `NEXT_PUBLIC_ANALYTICS_ENVIRONMENT` | `production` / `staging` / `development`. 미설정·잘못된 값은 비활성 처리 |
+| `NEXT_PUBLIC_ANALYTICS_DEBUG` | `true`일 때 활성 환경에서 PostHog debug와 GA4 DebugView 활성화 |
+
+`NODE_ENV === 'production'`이면서 analytics environment가 `production` 또는 `staging`일 때만 초기화·전송한다. 별도 `NEXT_PUBLIC_ANALYTICS_ENABLED` flag는 사용하지 않는다. 개발 서버와 테스트에서는 운영 키가 있어도 초기화하지 않는다. PostHog token 또는 GA measurement ID가 없는 도구는 초기화하지 않는다.
+
+헬스체크가 유일한 사용처였던 서버 PostHog client와 `posthog-node` 의존성도 제거했다. `NEXT_PUBLIC_POSTHOG_HOST`는 현재 코드에서 사용하지 않으며, 브라우저는 기존 `/ingest` 프록시로 전송한다. Doppler의 기존 값은 이 작업에서 삭제하지 않는다.
+
+PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으로 첫 자동 pageview 전에 `environment`를 공통 속성으로 등록한다. PostHog 초기화 예외는 Sentry와 API 오류 interceptor의 초기화를 막지 않는다. loaded 완료 전에는 명시적 이벤트를 전송하지 않는다. GA4는 측정 ID와 dataLayer가 모두 준비되었을 때만 호출한다. 기존 autocapture·pageview·replay 설정은 유지한다. GA의 자동 pageview에 별도의 environment 속성을 추가하는 설정은 이번 범위에 포함하지 않는다.
+
+### 배포와 복구
+
+- 배포 **빌드 전에** Doppler에서 `NEXT_PUBLIC_ANALYTICS_ENVIRONMENT`를 명시한다. 기존 배포에는 없던 값이므로, 누락한 채 배포하면 운영 수집이 중단된다. cd-seoul은 production 값과 두 도구의 키가 있는지 확인한 뒤 빌드한다. 설정값은 출력하지 않는다.
+- `NEXT_PUBLIC_*`는 빌드에 고정된다. 환경을 바꾸려면 해당 환경값으로 다시 빌드·배포한다. staging은 별도 PostHog 프로젝트와 GA4 stream/property를 사용하는 것을 권장하며, 실제 분리 여부는 배포 담당자가 확인한다.
+- 적용 후 기존 6개 이벤트를 각각 한 번 발생시켜 이름·필수 속성·발생 횟수·metadata와 양쪽 수신을 확인한다. SDK mock 테스트는 실제 수집 성공을 보장하지 않는다.
+- 문제가 있으면 기존 배포 artifact로 되돌릴 수 있다. 이번 변경은 기존 이벤트 이름이나 수집 데이터를 삭제하지 않으므로 기존 대시보드를 유지할 수 있다. 헬스체크 분리 이후 빌드한 artifact로 복구하면 서버 분석 없이 이전 브라우저 환경 정책을 적용할 수 있다.
 
 ## 콘솔 설정
 
@@ -91,7 +131,7 @@
 
 ## 변경 규칙
 
-- 이벤트 이름을 직접 문자열로 사용하지 않고 `ANALYTICS_EVENTS`에 먼저 추가한다.
+- 신규 이벤트는 `AnalyticsEventMap`과 `ANALYTICS_EVENT_REGISTRY`에 함께 등록한다. typed event key 문자열로 호출할 수 있다. `ANALYTICS_EVENTS`는 기존 화면 호출부를 유지하기 위한 상수이며 값은 event map의 key로 검증한다.
 - 이벤트를 추가하거나 속성을 바꾸면 이 문서의 카탈로그와 콘솔 설정을 함께 갱신한다.
 - 저장 이벤트는 성공 콜백에서만 호출한다.
-- 시도별 무작위 UUID를 제외한 고유 ID, 이메일, 서비스명, 검색어, 자유 형식 입력값을 속성에 포함하지 않는다.
+- 이메일, 서비스명, 원문 검색어, 오류 메시지, 온보딩/저장 결과 ID 등 사용자 식별값과 자유 형식 입력값을 속성에 포함하지 않는다. 비교 시도별 무작위 UUID와 계약에서 명시한 카탈로그 `channel_id`만 허용한다.
