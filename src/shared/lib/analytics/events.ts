@@ -242,6 +242,11 @@ type AnalyticsEventMap = {
     save_source: 'service_name' | 'onboarding';
   };
 
+  home_feature_selected: {
+    feature: 'recommendation' | 'comparison' | 'simulator';
+    placement: 'hero' | 'finder' | 'folder' | 'final_cta';
+    service_name_prefilled: boolean;
+  };
   login: { method: AnalyticsAuthMethod };
   sign_up: { method: AnalyticsAuthMethod };
   tutorial_begin: {
@@ -484,6 +489,7 @@ export const ANALYTICS_EVENT_REGISTRY = {
   simulation_result_saved: createBothEvent('simulation_result_saved', 'simulation'),
   channel_comparison_result_saved: createBothEvent('channel_comparison_result_saved', 'comparison'),
 
+  home_feature_selected: createPostHogEvent('home_feature_selected', 'onboarding'),
   login: createBothEvent('login', 'auth'),
   sign_up: createBothEvent('sign_up', 'auth'),
   tutorial_begin: createBothEvent('tutorial_begin', 'onboarding'),

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react';
 import Link from 'next/link';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
 import { ArrowRight } from 'lucide-react';
 import {
   animate,
@@ -136,7 +138,19 @@ function HeroRevealCta(): JSX.Element {
       tone="secondary"
       size="m"
       nativeButton={false}
-      render={<Link href="/recommend" />}
+      render={
+        <Link
+          href="/recommend"
+          onClick={() => {
+            trackClientEvent('home_feature_selected', {
+              feature: 'recommendation',
+              placement: 'hero',
+              service_name_prefilled: false,
+            });
+            markRecommendEntry();
+          }}
+        />
+      }
       rightIcon={<ArrowRight aria-hidden className="size-016" />}
     >
       {HERO_REVEAL_CTA_LABEL}
