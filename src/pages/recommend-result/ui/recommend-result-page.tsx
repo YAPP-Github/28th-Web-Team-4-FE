@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, type JSX, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
+import { useVisibleContent } from '@/shared/lib/analytics/use-visible-content';
 import NumberFlow from '@number-flow/react';
 import { useReducedMotion } from 'motion/react';
 
@@ -40,6 +43,8 @@ type RecommendResultPageProps = {
   headerTitle?: string;
   headerDescription?: string;
   onCompare: (channelIds: readonly string[]) => void;
+  analyticsSource?: 'recommendation' | 'saved_result';
+  analyticsViewKey?: string;
 };
 
 type RecommendResultWithRecommendationsProps = {
@@ -49,6 +54,11 @@ type RecommendResultWithRecommendationsProps = {
 
 const NUMBER_FLOW_EASE_OUT_CUBIC = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
 const COMPARISON_LIMIT_TOAST_ID = 'recommend-comparison-limit';
+const COMPARISON_EVENTS = {
+  added: 'recommendation_compare_add',
+  removed: 'recommendation_compare_remove',
+  'max-reached': 'recommendation_compare_limit_reach',
+} as const;
 
 export function RecommendResultPage({
   channels = recommendedChannels,
@@ -59,8 +69,26 @@ export function RecommendResultPage({
   headerTitle,
   headerDescription,
   onCompare,
+  analyticsSource,
+  analyticsViewKey,
 }: RecommendResultPageProps): JSX.Element {
   const shouldReduceMotion = useReducedMotion();
+  const queryClient = useQueryClient();
+  const visibleRef = useVisibleContent(
+    () => {
+      if (analyticsSource === 'recommendation') {
+        captureAnalyticsEvent(queryClient, {
+          name: 'recommendation_view',
+          properties: {
+            result_count: channels.length,
+            is_logged_in: !isGuest,
+            entry_point: 'recommendation',
+          },
+        });
+      }
+    },
+    `${analyticsSource ?? 'none'}:${analyticsViewKey ?? ''}`,
+  );
   const onboardingServiceName = useRecommendOnboardingStore(
     (state) => state.answer?.serviceName ?? '채소집',
   );
@@ -70,6 +98,21 @@ export function RecommendResultPage({
   const handleToggleSelection = (channelId: string): void => {
     const change = toggleComparisonChannel(selectedChannelIds, channelId);
 
+    if (analyticsSource) {
+      const rank = channels.findIndex((channel) => channel.id === channelId) + 1;
+      if (rank > 0) {
+        captureAnalyticsEvent(queryClient, {
+          name: COMPARISON_EVENTS[change.result],
+          properties: {
+            channel_id: channelId,
+            rank,
+            selected_count: change.ids.length,
+            entry_point: analyticsSource,
+            is_logged_in: !isGuest,
+          },
+        });
+      }
+    }
     if (change.result === 'max-reached') {
       showWarningToast('비교 목록은 최대 3개까지 선택할 수 있어요.', {
         id: COMPARISON_LIMIT_TOAST_ID,
@@ -85,6 +128,13 @@ export function RecommendResultPage({
       channel: getRecommendedChannelDetailHeader(channel),
       onboardingId,
       fallback: <ChannelDetailContentSkeleton />,
+      ...(analyticsSource && {
+        analytics: {
+          entryPoint: analyticsSource,
+          rank: channels.findIndex((item) => item.id === channel.id) + 1,
+          isLoggedIn: !isGuest,
+        },
+      }),
     });
   };
 
@@ -94,12 +144,14 @@ export function RecommendResultPage({
 
   return (
     <VStack as="main" className="bg-surface-background-default flex-1">
-      <RecommendResultSubHeader
-        serviceName={serviceName}
-        title={headerTitle}
-        description={headerDescription}
-        action={headerAction}
-      />
+      <div ref={visibleRef} className="w-full">
+        <RecommendResultSubHeader
+          serviceName={serviceName}
+          title={headerTitle}
+          description={headerDescription}
+          action={headerAction}
+        />
+      </div>
       <Flex className="px-016 pb-040 sm:px-032 lg:px-064 w-full justify-center pt-[60px] xl:px-0">
         <Stack className="gap-040 w-full max-w-[1200px]">
           <RecommendedChannelCarousel
@@ -157,6 +209,8 @@ export function RecommendResultWithRecommendations({
           />
         }
         isGuest={isGuest}
+        analyticsSource="recommendation"
+        analyticsViewKey={onboardingId}
         onboardingId={activeOnboardingId}
         onCompare={handleCompare}
       />

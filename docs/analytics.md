@@ -26,7 +26,7 @@
 
 ## 기반 계약과 후속 계측
 
-event map에는 후속 계측용 PRD 이벤트도 정의되어 있다. 예를 들어 `login`, `tutorial_complete`, `channel_detail_view`는 계약이 준비된 상태이며, 이번 통합에서 화면에 새 호출을 추가하지 않는다. `channel_detail_view`의 GA4 alias는 `select_content`이고 `comparison_search` 같은 상세 행동은 PostHog에만 전송한다. 전체 destination은 registry를 기준으로 확인한다.
+event map에는 후속 계측용 PRD 이벤트도 정의되어 있다. 예를 들어 `login`, `tutorial_complete`는 계약이 준비된 상태다. `channel_detail_view`는 추천 결과의 상세 모달에 적용돼 있다. `channel_detail_view`의 GA4 alias는 `select_content`이고 `comparison_search` 같은 상세 행동은 PostHog에만 전송한다. 전체 destination은 registry를 기준으로 확인한다.
 
 `channel_comparison_started`와 `channel_comparison_start`처럼 비슷한 이름은 자동 alias가 아니다. 기존 화면에서는 위 카탈로그의 이벤트를 계속 사용한다. 같은 행동에서 기존 이벤트와 PRD 이벤트를 동시에 호출하지 않는다. 이름·속성·destination 전환은 대시보드와 GA4 Key event 영향, 적용 시점을 검토한 후 별도로 진행한다.
 
@@ -181,3 +181,11 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 `tutorial_begin`은 온보딩을 처음 표시할 때 기록한다. `onboarding_step_view`는 질문이 활성화된 시점이고, 스크롤에 따른 실제 픽셀 노출 여부를 뜻하지 않는다. 완료는 유효한 다음 동작에만 기록하며 수정 완료 시 값이 바뀐 경우 `onboarding_answer_update`를 추가한다. 사전 입력으로 건너뛴 서비스명 단계는 완료로 기록하지 않는다. 서비스 형태 변경에 따른 광고 목표 재선택도 수정으로 구분한다. 입력 원문과 파일명은 이벤트에 넣지 않는다.
 
 `onboarding_submit_fail`은 파일 읽기·업로드 URL 발급·파일 업로드·제출 중 실패한 구간과 오류 범주만 기록한다. 제출 성공은 기존 `recommend_onboarding_completed`를 사용한다. 파일 오류 메시지는 UI에서 계속 표시하고 이벤트에는 전송하지 않는다.
+
+
+### 추천 결과와 채널 상세
+
+- `recommendation_view`는 신규 추천 결과의 헤더가 500ms 이상 보였을 때 한 번 기록한다. 저장 추천 상세는 포함하지 않는다. 결과 목록 재조회로 중복 기록하지 않는다.
+- 비교 선택은 `recommendation_compare_add`, `recommendation_compare_remove`, `recommendation_compare_limit_reach`로 구분한다. `channel_id`는 API 채널 카탈로그 ID, `rank`는 목록의 1부터 시작하는 위치, `selected_count`는 동작 후 선택 수다. 저장 추천에서 열었으면 `entry_point=saved_result`다. 선택만으로 기존 `channel_comparison_started`는 보내지 않는다.
+- `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다.
+- 노출은 대상과 화면에서 확인 가능한 영역의 겹치는 면적이 절반 이상인 상태가 500ms 지속될 때다. 화면보다 긴 콘텐츠도 화면에 표시 가능한 영역을 기준으로 한다. 비활성 탭에서는 타이머를 중단한다.

@@ -1,5 +1,6 @@
 'use client';
 
+import type { DetailAnalytics } from '@/features/channel-detail/model/detail-analytics';
 import { Suspense, type JSX, type ReactNode } from 'react';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -12,6 +13,7 @@ export type ChannelDetailQueryBoundaryProps = {
   channelId: string;
   onboardingId?: string;
   fallback: ReactNode;
+  analytics?: DetailAnalytics;
 };
 
 function captureChannelDetailError(error: unknown): void {
@@ -31,6 +33,7 @@ export function ChannelDetailQueryBoundary({
   channelId,
   onboardingId,
   fallback,
+  analytics,
 }: ChannelDetailQueryBoundaryProps): JSX.Element {
   return (
     <QueryErrorResetBoundary>
@@ -43,7 +46,11 @@ export function ChannelDetailQueryBoundary({
           )}
         >
           <Suspense fallback={fallback}>
-            <ChannelDetailQuery channelId={channelId} onboardingId={onboardingId} />
+            <ChannelDetailQuery
+              channelId={channelId}
+              onboardingId={onboardingId}
+              analytics={analytics}
+            />
           </Suspense>
         </ErrorBoundary>
       )}
