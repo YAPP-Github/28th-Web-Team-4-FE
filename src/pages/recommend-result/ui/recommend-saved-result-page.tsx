@@ -56,6 +56,7 @@ export function RecommendSavedResultPage({
   return (
     <RecommendResultPage
       channels={mapRecommendationItemsToChannels(recommendationItems)}
+      analyticsSource="saved_result"
       headerAction={null}
       headerTitle="저장된 채널 추천 결과예요"
       headerDescription="저장 시점의 추천 결과를 보여드려요"

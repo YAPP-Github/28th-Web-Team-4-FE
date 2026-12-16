@@ -1,5 +1,6 @@
 'use client';
 
+import type { DetailAnalytics } from '@/features/channel-detail/model/detail-analytics';
 import type { JSX } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 
@@ -9,11 +10,13 @@ import { ChannelDetailContent } from '@/features/channel-detail/ui/channel-detai
 export function ChannelDetailQuery({
   channelId,
   onboardingId,
+  analytics,
 }: {
   channelId: string;
   onboardingId?: string;
+  analytics?: DetailAnalytics;
 }): JSX.Element {
   const { data: channel } = useSuspenseQuery(channelDetailQueryOptions(channelId, onboardingId));
 
-  return <ChannelDetailContent channel={channel} />;
+  return <ChannelDetailContent channel={channel} analytics={analytics} />;
 }

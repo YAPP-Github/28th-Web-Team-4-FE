@@ -11,6 +11,10 @@ import {
 } from 'motion/react';
 import useMeasure from 'react-use-measure';
 
+import { useQueryClient } from '@tanstack/react-query';
+import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
+import { useVisibleContent } from '@/shared/lib/analytics/use-visible-content';
+import type { DetailAnalytics } from '@/features/channel-detail/model/detail-analytics';
 import type { ChannelDetail } from '@/features/channel-detail/model/channel-detail';
 import {
   ChannelDetailAudiencePanel,
@@ -200,10 +204,15 @@ function ChannelDetailTabPanel({
 
 export type ChannelDetailContentProps = {
   channel: ChannelDetail;
+  analytics?: DetailAnalytics;
 };
 
-export function ChannelDetailContent({ channel }: ChannelDetailContentProps): JSX.Element {
+export function ChannelDetailContent({
+  channel,
+  analytics,
+}: ChannelDetailContentProps): JSX.Element {
   const [tab, setTab] = useState<TabValue>('summary');
+  const detailViewed = useRef(false);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [disableTabMotion, setDisableTabMotion] = useState(false);
 
@@ -232,9 +241,60 @@ export function ChannelDetailContent({ channel }: ChannelDetailContentProps): JS
           direction={direction}
           disableMotion={disableTabMotion}
         >
-          <ChannelDetailTabPanel tab={tab} channel={channel} />
+          {analytics ? (
+            <TrackedDetailPanel
+              channel={channel}
+              tab={tab}
+              analytics={analytics}
+              detailViewed={detailViewed}
+            />
+          ) : (
+            <ChannelDetailTabPanel tab={tab} channel={channel} />
+          )}
         </ChannelDetailAnimatedPanel>
       </div>
     </Tabs.Root>
+  );
+}
+
+function TrackedDetailPanel({
+  channel,
+  tab,
+  analytics,
+  detailViewed,
+}: {
+  channel: ChannelDetail;
+  tab: TabValue;
+  analytics: DetailAnalytics;
+  detailViewed: { current: boolean };
+}) {
+  const client = useQueryClient();
+  const ref = useVisibleContent(() => {
+    if (!detailViewed.current && analytics.rank > 0) {
+      detailViewed.current = true;
+      captureAnalyticsEvent(client, {
+        name: 'channel_detail_view',
+        properties: {
+          channel_id: channel.id,
+          rank: analytics.rank,
+          entry_point: analytics.entryPoint,
+          is_logged_in: analytics.isLoggedIn,
+        },
+      });
+    }
+    captureAnalyticsEvent(client, {
+      name: 'channel_detail_tab_view',
+      properties: {
+        channel_id: channel.id,
+        tab_name: tab,
+        entry_point: analytics.entryPoint,
+        is_logged_in: analytics.isLoggedIn,
+      },
+    });
+  }, tab);
+  return (
+    <div ref={ref}>
+      <ChannelDetailTabPanel tab={tab} channel={channel} />
+    </div>
   );
 }

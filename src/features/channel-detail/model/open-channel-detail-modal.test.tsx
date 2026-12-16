@@ -9,6 +9,8 @@ import type { ChannelDetailResponse, ChannelListItemResponse } from '@/shared/ap
 import { server } from '@/shared/api/mocks/server';
 import { ChannelDetailContentSkeleton } from '@/features/channel-detail/ui/channel-detail-content-skeleton';
 
+import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
+import type { DetailAnalytics } from './detail-analytics';
 import { openChannelDetailModal } from './open-channel-detail-modal';
 
 vi.mock('@/shared/api/hey-api', () => ({
@@ -93,9 +95,11 @@ function createDeferred<T>() {
 function OpenModalButton({
   fallback,
   onboardingId,
+  analytics,
 }: {
   fallback?: ReactNode;
   onboardingId?: string;
+  analytics?: DetailAnalytics;
 }) {
   return (
     <button
@@ -104,6 +108,7 @@ function OpenModalButton({
         openChannelDetailModal({
           channel: CHANNEL,
           onboardingId,
+          analytics,
           fallback: fallback ?? <ChannelDetailContentSkeleton />,
         });
       }}
@@ -113,15 +118,22 @@ function OpenModalButton({
   );
 }
 
-function renderOpenButton(fallback?: ReactNode) {
+function renderOpenButton(
+  fallback?: ReactNode,
+  analytics?: DetailAnalytics,
+  capture?: AnalyticsCapture,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 
+  if (capture) {
+    configureAnalyticsCapture(queryClient, capture);
+  }
   return render(
     <QueryClientProvider client={queryClient}>
       <OverlayProvider>
-        <OpenModalButton fallback={fallback} />
+        <OpenModalButton fallback={fallback} analytics={analytics} />
       </OverlayProvider>
     </QueryClientProvider>,
   );
@@ -142,6 +154,111 @@ function renderOpenButtonWithOnboardingId(onboardingId: string) {
 }
 
 describe('openChannelDetailModal', () => {
+  it('상세 로딩이 끝나고 콘텐츠가 보일 때 상세와 탭을 각각 기록한다', async () => {
+    const pending = createDeferred<NonNullable<ChannelDetailResponse>>();
+    server.use(
+      http.get(/\/api\/v1\/channels\/[^/]+$/, async () =>
+        HttpResponse.json({ success: true, data: await pending.promise }),
+      ),
+    );
+    const active = new Set<{ emit: () => void }>();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        emit: () => void;
+        constructor(callback: IntersectionObserverCallback) {
+          this.emit = () =>
+            callback(
+              [
+                {
+                  isIntersecting: true,
+                  boundingClientRect: { width: 800, height: 600 },
+                  intersectionRect: { width: 800, height: 600 },
+                  rootBounds: { width: 1000, height: 1000 },
+                } as IntersectionObserverEntry,
+              ],
+              this as unknown as IntersectionObserver,
+            );
+        }
+        observe() {
+          active.add(this);
+        }
+        disconnect() {
+          active.delete(this);
+        }
+      },
+    );
+    try {
+      const capture = vi.fn<AnalyticsCapture>();
+      const user = userEvent.setup();
+      renderOpenButton(
+        undefined,
+        { entryPoint: 'recommendation', rank: 2, isLoggedIn: true },
+        capture,
+      );
+      await user.click(screen.getByRole('button', { name: '상세보기' }));
+      expect(capture).not.toHaveBeenCalled();
+      pending.resolve(createDetailResponse());
+      expect(await screen.findByText('메타 광고 상세 설명')).toBeVisible();
+      for (const observer of active) {
+        observer.emit();
+      }
+      await waitFor(() => expect(capture).toHaveBeenCalledTimes(2));
+      expect(capture).toHaveBeenCalledWith({
+        name: 'channel_detail_view',
+        properties: {
+          channel_id: CHANNEL.id,
+          rank: 2,
+          entry_point: 'recommendation',
+          is_logged_in: true,
+        },
+      });
+      expect(capture).toHaveBeenCalledWith({
+        name: 'channel_detail_tab_view',
+        properties: {
+          channel_id: CHANNEL.id,
+          tab_name: 'summary',
+          entry_point: 'recommendation',
+          is_logged_in: true,
+        },
+      });
+      await user.click(screen.getByRole('tab', { name: '광고 상품' }));
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: '광고 상품' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        ),
+      );
+      for (const observer of active) {
+        observer.emit();
+      }
+      await waitFor(() => expect(capture).toHaveBeenCalledTimes(3));
+      expect(capture).toHaveBeenLastCalledWith({
+        name: 'channel_detail_tab_view',
+        properties: {
+          channel_id: CHANNEL.id,
+          tab_name: 'products',
+          entry_point: 'recommendation',
+          is_logged_in: true,
+        },
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('상세 API 실패는 실제 상세 조회로 기록하지 않는다', async () => {
+    server.use(
+      http.get(/\/api\/v1\/channels\/[^/]+$/, () => new HttpResponse(null, { status: 500 })),
+    );
+    const capture = vi.fn<AnalyticsCapture>();
+    const user = userEvent.setup();
+    renderOpenButton(undefined, { entryPoint: 'saved_result', rank: 1, isLoggedIn: true }, capture);
+    await user.click(screen.getByRole('button', { name: '상세보기' }));
+    expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
   it('추천 결과 진입이면 상세 조회에 onboardingId를 전달한다', async () => {
     let requestedUrl: URL | undefined;
 

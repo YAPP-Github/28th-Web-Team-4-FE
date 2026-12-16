@@ -12,6 +12,7 @@ type Entry = 'compare' | 'recommend' | 'saved';
 
 type TestWindow = typeof window & {
   comparisonEvents: { name: string; properties: Record<string, unknown> }[];
+  analyticsEvents: { name: string; properties: Record<string, unknown> }[];
   captureComparisonTestEvent: (event: AnalyticsEvent) => void;
   throwOnCapture: boolean;
 };
@@ -35,11 +36,23 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem('recommend-result-tutorial-version', '1');
     const target = window as TestWindow;
     target.comparisonEvents = [];
+    target.analyticsEvents = [];
     target.captureComparisonTestEvent = (event) => {
       if (target.throwOnCapture) {
         throw new Error('collector unavailable');
       }
-      target.comparisonEvents.push(event);
+      target.analyticsEvents.push(event);
+      if (
+        [
+          'channel_comparison_started',
+          'channel_comparison_route_entered',
+          'channel_comparison_feedback_shown',
+          'channel_comparison_rendered',
+          'channel_comparison_failed',
+        ].includes(event.name)
+      ) {
+        target.comparisonEvents.push(event);
+      }
     };
   });
 });
@@ -104,6 +117,54 @@ async function outcome(page: Page, terminal = rendered, offset = 0) {
     previous = duration;
   }
   return batch;
+}
+
+for (const entry of ['recommend', 'saved'] as const) {
+  test(`${entry} 추천 선택은 비교 시작을 중복 발생시키지 않는다`, async ({ page }) => {
+    await select(page, entry);
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () =>
+            (window as TestWindow).analyticsEvents.filter(
+              (event) => event.name === 'recommendation_compare_add',
+            ).length,
+        ),
+      )
+      .toBe(3);
+    const captured = await page.evaluate(() => (window as TestWindow).analyticsEvents);
+    expect(captured.filter((event) => event.name === 'channel_comparison_started')).toHaveLength(0);
+    expect(
+      captured
+        .filter((event) => event.name === 'recommendation_compare_add')
+        .map((event) => event.properties.selected_count),
+    ).toEqual([1, 2, 3]);
+    expect(
+      captured
+        .filter((event) => event.name === 'recommendation_compare_add')
+        .every(
+          (event) =>
+            event.properties.entry_point ===
+            (entry === 'saved' ? 'saved_result' : 'recommendation'),
+        ),
+    ).toBe(true);
+    if (entry === 'recommend') {
+      await expect
+        .poll(async () =>
+          page.evaluate(
+            () =>
+              (window as TestWindow).analyticsEvents.filter(
+                (event) => event.name === 'recommendation_view',
+              ).length,
+          ),
+        )
+        .toBe(1);
+    } else {
+      await page.waitForTimeout(800);
+      const afterExposure = await page.evaluate(() => (window as TestWindow).analyticsEvents);
+      expect(afterExposure.filter((event) => event.name === 'recommendation_view')).toHaveLength(0);
+    }
+  });
 }
 
 for (const entry of ['compare', 'recommend', 'saved'] as const) {
