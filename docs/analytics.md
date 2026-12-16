@@ -60,6 +60,7 @@ import { Analytics } from '@/shared/lib/analytics/analytics';
 </Analytics.Screen>;
 ```
 
+- `Analytics.Button`과 `Analytics.Link`는 같은 Click 계약으로 공유 Button과 Next Link를 감싼다. 두 컴포넌트를 합성해 같은 이벤트를 기록할 때는 클릭당 한 번만 전송한다. 링크를 `Button`의 `render`로 사용할 때는 `nativeButton={false}`를 지정한다.
 - Click은 이벤트 목록에 등록한 클릭만 받는다. 단일 자식의 기존 onClick이 끝난 후 같은 QueryClient의 수집기에 전달한다. 커스텀 컴포넌트는 onClick을 전달해야 한다. 조건부 실행이나 API 결과는 `const track = useAnalytics()`로 얻은 함수로 실제 완료한 곳에서 기록한다.
 - View에는 로딩이 끝난 콘텐츠의 실제 DOM 요소를 연결한다. 화면에 50% 이상이 연속 500ms 보이면 한 번 전송한다. 비활성 탭에서 타이머를 중단하고 복귀하면 다시 측정한다. 재조회나 속성 변경만으로 반복 전송하지 않는다. 콘텐츠가 교체되면 viewKey를 바꾼다. 화면 재진입 시 다시 집계한다.
 - 테스트에서는 `configureAnalyticsCapture(client, capture)`로 QueryClient에 수집기를 연결한다. 반환된 해제 함수를 호출하면 해당 수집기를 제거한다. 비교 시도 이벤트는 기존 도메인 수집기를 사용한다.
