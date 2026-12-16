@@ -190,6 +190,13 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다.
 - 노출은 대상과 화면에서 확인 가능한 영역의 겹치는 면적이 절반 이상인 상태가 500ms 지속될 때다. 화면보다 긴 콘텐츠도 화면에 표시 가능한 영역을 기준으로 한다. 비활성 탭에서는 타이머를 중단한다.
 
+### 저장 결과 재열람 계측
+
+- `saved_results_tab_view`: 저장 결과 탭을 실제 전환할 때 전환된 `result_type`을 기록한다. 첫 탭의 자동 선택은 제외한다.
+- `saved_result_open`: 저장 결과 상세 링크를 활성화할 때 `result_type`을 기록한다. 링크의 prefetch는 기록하지 않는다.
+- `saved_result_list_expand`: 마이페이지의 더보기 링크를 활성화할 때 기록한다. 현재 링크는 추천 목록을 열므로 `result_type`은 `recommendation`이다.
+- `saved_result_view`: 저장된 추천·비교·시뮬레이션 상세의 데이터가 정상 렌더링된 뒤 한 번 기록한다. 같은 화면에서 재조회하거나 오류에서 복구해도 중복 기록하지 않는다. 사용자나 결과 ID, 제목, 서비스명은 분석 속성에 포함하지 않는다. 채널 개수는 `channel_count`만 기록한다. 정상 렌더링 기준이므로 화면 가시 영역이나 가림 여부를 판정하지 않는다.
+
 ### 예산 시뮬레이션 계측 (CHA-207)
 
 직접 채널 선택과 추천 결과 가져오기는 선택 완료 시 `simulator_run_started`를 전송하며 추천 가져오기에만 `simulation_recommendation_import`를 추가한다. 기존 시뮬레이션에서 채널을 추가할 때는 새 시작으로 세지 않는다.

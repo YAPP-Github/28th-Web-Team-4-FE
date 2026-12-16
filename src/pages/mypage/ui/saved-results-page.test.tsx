@@ -1,3 +1,5 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -30,9 +32,15 @@ const recommendations = [
   },
 ] as const;
 
+function TestProvider({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+}
+
 describe('SavedResultsPage', () => {
   it('renders every saved recommendation in the full list', () => {
-    render(<SavedResultsPage isLoggedIn recommendations={recommendations} />);
+    render(<SavedResultsPage isLoggedIn recommendations={recommendations} />, {
+      wrapper: TestProvider,
+    });
 
     expect(screen.getByRole('heading', { name: '저장된 추천 결과를 관리해요' })).toBeVisible();
     expect(screen.getByRole('heading', { name: '저장된 결과' })).toBeVisible();
@@ -47,7 +55,9 @@ describe('SavedResultsPage', () => {
 
   it('keeps the empty states for saved comparison and simulation tabs', async () => {
     const user = userEvent.setup();
-    render(<SavedResultsPage isLoggedIn recommendations={recommendations} />);
+    render(<SavedResultsPage isLoggedIn recommendations={recommendations} />, {
+      wrapper: TestProvider,
+    });
 
     await user.click(screen.getByRole('tab', { name: '채널 비교' }));
     const comparisonPanel = screen.getByRole('tabpanel');
@@ -63,7 +73,7 @@ describe('SavedResultsPage', () => {
   });
 
   it('renders the five-card loading skeleton and pagination', () => {
-    render(<SavedResultsPage isLoggedIn isLoading />);
+    render(<SavedResultsPage isLoggedIn isLoading />, { wrapper: TestProvider });
 
     expect(
       screen.getByRole('status', { name: '저장된 추천 결과를 불러오고 있어요' }),
