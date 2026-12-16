@@ -15,7 +15,7 @@ const {
   sentryConsoleLoggingIntegrationMock,
   sentryInitMock,
   sentryReplayIntegrationMock,
-  registerSentryApiErrorInterceptorMock,
+  registerApiErrorInterceptorMock,
 } = vi.hoisted(() => ({
   getClientAnalyticsConfigMock: vi.fn<() => ClientAnalyticsConfig>(),
   posthogInitMock: vi.fn<(token: string, options: Partial<PostHogConfig>) => void>(),
@@ -26,7 +26,7 @@ const {
   sentryConsoleLoggingIntegrationMock: vi.fn<(options: unknown) => unknown>(),
   sentryInitMock: vi.fn<(options: unknown) => void>(),
   sentryReplayIntegrationMock: vi.fn<() => unknown>(),
-  registerSentryApiErrorInterceptorMock: vi.fn<() => void>(),
+  registerApiErrorInterceptorMock: vi.fn<() => void>(),
 }));
 
 vi.mock('posthog-js', () => ({
@@ -49,8 +49,8 @@ vi.mock('@/shared/lib/analytics/analytics-config', () => ({
   getClientAnalyticsConfig: getClientAnalyticsConfigMock,
 }));
 
-vi.mock('@/shared/api/sentry-api-error-interceptor', () => ({
-  registerSentryApiErrorInterceptor: registerSentryApiErrorInterceptorMock,
+vi.mock('@/shared/api/api-error-interceptor', () => ({
+  registerApiErrorInterceptor: registerApiErrorInterceptorMock,
 }));
 
 describe('instrumentation-client', () => {
@@ -78,7 +78,7 @@ describe('instrumentation-client', () => {
     expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(false);
     expect(posthogRegisterMock).not.toHaveBeenCalled();
     expect(sentryInitMock).toHaveBeenCalledOnce();
-    expect(registerSentryApiErrorInterceptorMock).toHaveBeenCalledOnce();
+    expect(registerApiErrorInterceptorMock).toHaveBeenCalledOnce();
   });
 
   afterEach(() => {
@@ -121,7 +121,7 @@ describe('instrumentation-client', () => {
     expect((await import('./shared/lib/analytics/posthog-ready')).posthogReady).toBe(false);
     expect(posthogRegisterMock).not.toHaveBeenCalled();
     expect(sentryInitMock).toHaveBeenCalledOnce();
-    expect(registerSentryApiErrorInterceptorMock).toHaveBeenCalledOnce();
+    expect(registerApiErrorInterceptorMock).toHaveBeenCalledOnce();
   });
 
   it('project token이 없으면 활성 환경에서도 PostHog를 초기화하지 않는다', async () => {

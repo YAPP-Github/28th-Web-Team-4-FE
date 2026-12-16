@@ -1,3 +1,4 @@
+/** 브라우저 API 오류 처리와 분석·모니터링 도구를 초기화한다. */
 import { privacyOptions } from '@/shared/lib/analytics/privacy';
 import posthog from 'posthog-js';
 import * as Sentry from '@sentry/nextjs';
@@ -5,7 +6,9 @@ import * as Sentry from '@sentry/nextjs';
 import { setPostHogReady } from '@/shared/lib/analytics/posthog-ready';
 import { isProduction } from '@/lib/is-production';
 import { getClientAnalyticsConfig } from '@/shared/lib/analytics/analytics-config';
-import { registerSentryApiErrorInterceptor } from '@/shared/api/sentry-api-error-interceptor';
+import { registerApiErrorInterceptor } from '@/shared/api/api-error-interceptor';
+
+registerApiErrorInterceptor();
 
 const analyticsConfig = getClientAnalyticsConfig();
 const posthogProjectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
@@ -49,8 +52,6 @@ Sentry.init({
     Sentry.browserTracingIntegration(),
   ],
 });
-
-registerSentryApiErrorInterceptor();
 
 if (isProduction) {
   void import('@sentry/nextjs').then((lazyLoadedSentry) => {

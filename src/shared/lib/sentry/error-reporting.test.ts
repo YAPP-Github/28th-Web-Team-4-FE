@@ -1,6 +1,8 @@
 import * as Sentry from '@sentry/nextjs';
 
-import { captureBoundaryError, captureQueryError, markApiClientError } from './error-reporting';
+import { markApiClientError } from '@/shared/api/api-error';
+
+import { captureBoundaryError, captureQueryError } from './error-reporting';
 
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn<typeof Sentry.captureException>(),

@@ -1,6 +1,12 @@
+/** 인증과 백엔드 프록시의 요청 검증 및 오류 응답을 처리한다. */
 import { z } from 'zod';
 
+import { ApiError } from '@/shared/api/api-error';
+import { registerApiErrorInterceptor } from '@/shared/api/api-error-interceptor';
 import { captureException } from '@/shared/lib/sentry/error-reporting';
+
+// Route Handler 번들의 SDK는 브라우저와 다른 인스턴스를 사용한다.
+registerApiErrorInterceptor();
 
 const apiErrorSchema = z.object({
   error: z.object({
@@ -55,7 +61,11 @@ export function invalidRequestResponse(): Response {
   );
 }
 
-export function upstreamErrorResponse(error: unknown, status = 502): Response {
+/** 서버가 보낸 오류 본문만 검증해 전달하고 SDK 예외 자체는 직렬화하지 않는다. */
+export function upstreamErrorResponse(
+  error: unknown,
+  status = error instanceof ApiError ? error.status : 502,
+): Response {
   if (status >= 500) {
     captureException(error, {
       feature: 'auth-bff',
@@ -64,10 +74,11 @@ export function upstreamErrorResponse(error: unknown, status = 502): Response {
     });
   }
 
-  const result = apiErrorSchema.safeParse(error);
+  const body = error instanceof ApiError ? error.body : error;
+  const result = apiErrorSchema.safeParse(body);
 
   if (result.success) {
-    return Response.json(error, { status });
+    return Response.json(body, { status });
   }
 
   return Response.json(

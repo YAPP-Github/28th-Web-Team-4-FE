@@ -1,24 +1,11 @@
+/** API 오류와 렌더링 오류를 각 보고 경계에서 처리한다. */
 import * as Sentry from '@sentry/nextjs';
 
+import { getErrorStatus, isApiClientError } from '@/shared/api/api-error';
+
+export { getErrorStatus };
+
 type ErrorReportTags = Record<string, boolean | number | string>;
-
-type ApiErrorMetadata = {
-  status?: number;
-};
-
-const apiErrorMetadata = new WeakMap<object, ApiErrorMetadata>();
-
-function isObject(value: unknown): value is object {
-  return (typeof value === 'object' && value !== null) || typeof value === 'function';
-}
-
-function normalizeApiError(error: unknown): object {
-  if (isObject(error)) {
-    return error;
-  }
-
-  return new Error('API request failed.');
-}
 
 function toReportableException(error: unknown): Error {
   if (error instanceof Error) {
@@ -28,26 +15,8 @@ function toReportableException(error: unknown): Error {
   return new Error('Unexpected non-Error exception.');
 }
 
-export function getErrorStatus(error: unknown): number | undefined {
-  if (!isObject(error)) {
-    return undefined;
-  }
-  return (
-    apiErrorMetadata.get(error)?.status ??
-    ('status' in error && typeof error.status === 'number' ? error.status : undefined)
-  );
-}
-
 export function captureException(error: unknown, tags: ErrorReportTags): void {
   Sentry.captureException(toReportableException(error), { tags });
-}
-
-export function markApiClientError(error: unknown, response?: Response): object {
-  const normalizedError = normalizeApiError(error);
-
-  apiErrorMetadata.set(normalizedError, response ? { status: response.status } : {});
-
-  return normalizedError;
 }
 
 export function captureQueryError(error: unknown, operation: 'mutation' | 'query'): void {
@@ -69,7 +38,7 @@ export function captureQueryError(error: unknown, operation: 'mutation' | 'query
 }
 
 export function captureBoundaryError(error: unknown, tags: ErrorReportTags): void {
-  if ((isObject(error) && apiErrorMetadata.has(error)) || getErrorStatus(error) !== undefined) {
+  if (isApiClientError(error) || getErrorStatus(error) !== undefined) {
     return;
   }
 
