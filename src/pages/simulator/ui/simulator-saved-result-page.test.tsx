@@ -1,4 +1,6 @@
-import type { ReactElement } from 'react';
+import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode, ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import type { SimulationResponse } from '@/shared/api/generated';
 import { vi } from 'vitest';
@@ -54,6 +56,10 @@ const SAVED_SIMULATION: SimulationResponse = {
   ],
 };
 
+function TestProvider({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+}
+
 describe('SimulatorSavedResultPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -66,7 +72,7 @@ describe('SimulatorSavedResultPage', () => {
       isPending: false,
     });
 
-    render(<SimulatorSavedResultPage simulationId="simulation-1" />);
+    render(<SimulatorSavedResultPage simulationId="simulation-1" />, { wrapper: TestProvider });
 
     expect(screen.getByTestId('simulator-page')).toBeVisible();
     expect(simulatorPageMock).toHaveBeenCalledWith(
@@ -78,5 +84,34 @@ describe('SimulatorSavedResultPage', () => {
         initialSimulationResult: SAVED_SIMULATION,
       }),
     );
+  });
+});
+
+it('로딩과 오류에는 기록하지 않고 정상 결과에서 한 번만 기록한다', () => {
+  const client = new QueryClient();
+  const capture = vi.fn<AnalyticsCapture>();
+  configureAnalyticsCapture(client, capture);
+  useSavedSimulationMock.mockReturnValue({ isPending: true, isError: false });
+  const page = (id: string) => (
+    <QueryClientProvider client={client}>
+      <SimulatorSavedResultPage simulationId={id} />
+    </QueryClientProvider>
+  );
+  const view = render(page('private-id'));
+  expect(capture).not.toHaveBeenCalled();
+  useSavedSimulationMock.mockReturnValue({ isPending: false, isError: true });
+  view.rerender(page('private-id'));
+  expect(capture).not.toHaveBeenCalled();
+  useSavedSimulationMock.mockReturnValue({
+    data: { data: SAVED_SIMULATION },
+    isPending: false,
+    isError: false,
+  });
+  view.rerender(page('private-id'));
+  view.rerender(page('private-id'));
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect(capture).toHaveBeenCalledWith({
+    name: 'saved_result_view',
+    properties: { result_type: 'simulation', channel_count: 1 },
   });
 });

@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import { useSavedChannelComparison } from '@/pages/compare/api/use-saved-channel-comparison';
 import { mapChannelComparisonItemsToChannels } from '@/pages/compare/model/channel-comparison-adapter';
+import { useSavedResultView } from '@/shared/lib/analytics/saved-result-view';
 import { Center } from '@/shared/ui/layout/center';
 import { Flex } from '@/shared/ui/layout/flex';
 import { Stack } from '@/shared/ui/layout/stack';
@@ -33,6 +34,12 @@ function SavedComparisonState({
 /** 마이페이지에서 진입한 저장된 채널 비교 상세 화면. */
 export function CompareSavedResultPage({ comparisonId }: { comparisonId: string }): JSX.Element {
   const comparisonQuery = useSavedChannelComparison(comparisonId);
+  useSavedResultView(
+    comparisonId,
+    'comparison',
+    comparisonQuery.data?.data.items.length,
+    !comparisonQuery.isPending && !comparisonQuery.isError,
+  );
 
   if (comparisonQuery.isPending) {
     return (

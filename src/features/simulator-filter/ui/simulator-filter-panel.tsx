@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -17,6 +17,12 @@ import { Modal } from '@/shared/ui/modal';
 import { Text } from '@/shared/ui/text';
 import { estimateSimulationMutation } from '@/shared/api/generated/@tanstack/react-query.gen';
 import type { SimulationResponse } from '@/shared/api/generated';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import {
+  getSimulationAnalyticsProperties,
+  getSimulationBudgetBucket,
+  getSimulationErrorCode,
+} from '@/features/simulator-filter/lib/simulation-analytics';
 
 import {
   FILTER_PERIOD_OPTIONS,
@@ -37,10 +43,12 @@ function FilterBudgetSection({
   totalBudget,
   totalBudgetMin,
   onTotalBudgetChange,
+  onTotalBudgetCommit,
 }: {
   totalBudget: number;
   totalBudgetMin: number;
   onTotalBudgetChange: (value: number) => void;
+  onTotalBudgetCommit: (value: number) => void;
 }): JSX.Element {
   const totalBudgetText = formatSimulatorBudget(totalBudget);
 
@@ -68,6 +76,7 @@ function FilterBudgetSection({
           value={totalBudget}
           valueText={totalBudgetText}
           onValueChange={onTotalBudgetChange}
+          onValueCommitted={onTotalBudgetCommit}
         />
         <JustifyBetween aria-hidden className="w-full items-start">
           <Text variant="body-lg" className="text-text-low">
@@ -169,6 +178,7 @@ function FilterChannelBudgetCard({
   maxAllowedBudget,
   totalBudget,
   onBudgetChange,
+  onBudgetCommit,
   onRemove,
 }: {
   channelId: string;
@@ -177,6 +187,7 @@ function FilterChannelBudgetCard({
   maxAllowedBudget: number;
   totalBudget: number;
   onBudgetChange: (channelId: string, value: number) => void;
+  onBudgetCommit: (channelId: string, value: number) => void;
   onRemove?: (channelId: string) => void;
 }): JSX.Element {
   const isDisabled = maxAllowedBudget === 0 && budget === 0;
@@ -224,6 +235,7 @@ function FilterChannelBudgetCard({
         valueText={budgetText}
         disabled={isDisabled}
         onValueChange={(value) => onBudgetChange(channelId, value)}
+        onValueCommitted={(value) => onBudgetCommit(channelId, Math.min(value, maxAllowedBudget))}
       />
     </Stack>
   );
@@ -237,6 +249,7 @@ function FilterChannelContent({
   isPending,
   totalBudget,
   onBudgetChange,
+  onBudgetCommit,
   onRemove,
 }: {
   channels: readonly SimulatorFilterChannel[];
@@ -246,6 +259,7 @@ function FilterChannelContent({
   isPending: boolean;
   totalBudget: number;
   onBudgetChange: (channelId: string, value: number) => void;
+  onBudgetCommit: (channelId: string, value: number) => void;
   onRemove?: (channelId: string) => void;
 }): JSX.Element {
   if (isPending) {
@@ -275,6 +289,7 @@ function FilterChannelContent({
           maxAllowedBudget={getChannelMaxBudget(channel.id)}
           totalBudget={totalBudget}
           onBudgetChange={onBudgetChange}
+          onBudgetCommit={onBudgetCommit}
           onRemove={onRemove}
         />
       ))}
@@ -291,6 +306,7 @@ function FilterChannelSection({
   isPending,
   totalBudget,
   onBudgetChange,
+  onBudgetCommit,
   onRemove,
 }: {
   selectedChannelIds: readonly string[];
@@ -301,6 +317,7 @@ function FilterChannelSection({
   isPending: boolean;
   totalBudget: number;
   onBudgetChange: (channelId: string, value: number) => void;
+  onBudgetCommit: (channelId: string, value: number) => void;
   onRemove?: (channelId: string) => void;
 }): JSX.Element {
   return (
@@ -327,6 +344,7 @@ function FilterChannelSection({
           isPending={isPending}
           totalBudget={totalBudget}
           onBudgetChange={onBudgetChange}
+          onBudgetCommit={onBudgetCommit}
           onRemove={onRemove}
         />
         {selectedChannelIds.length < 3 ? (
@@ -403,15 +421,28 @@ export function SimulatorFilterPanel({
   onSimulationResult,
   onChannelRemove,
 }: SimulatorFilterPanelProps): JSX.Element {
+  const submitting = useRef(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const simulationMutation = useMutation({
     ...estimateSimulationMutation(),
-    onSuccess: (response) => {
+    onSuccess: (response, variables) => {
+      trackClientEvent('budget_simulation_complete', {
+        ...getSimulationAnalyticsProperties(variables.body),
+        executable_channel_count: response.data.executableChannelCount,
+        has_shortfall: response.data.items.some((item) => (item.shortfallWon ?? 0) > 0),
+      });
       onSimulationResult(response.data);
       onOpenChange(false);
     },
-    onError: () => {
+    onError: (error, variables) => {
+      trackClientEvent('budget_simulation_fail', {
+        ...getSimulationAnalyticsProperties(variables.body),
+        error_code: getSimulationErrorCode(error),
+      });
       setApplyError('시뮬레이션 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+    },
+    onSettled: () => {
+      submitting.current = false;
     },
   });
   const { channels, isError, isPending } = useSimulatorFilterChannels(selectedChannelIds);
@@ -433,15 +464,19 @@ export function SimulatorFilterPanel({
   const isApplyDisabled = !isChannelDataReady || period === null || simulationMutation.isPending;
 
   const handleApply = () => {
-    if (isApplyDisabled) {
+    if (isApplyDisabled || submitting.current) {
       return;
     }
 
     setApplyError(null);
 
-    simulationMutation.mutate({
-      body: createSimulationRequest({ totalBudget, period, channelBudgets }, selectedChannelIds),
-    });
+    const body = createSimulationRequest(
+      { totalBudget, period, channelBudgets },
+      selectedChannelIds,
+    );
+    submitting.current = true;
+    trackClientEvent('budget_simulation_start', getSimulationAnalyticsProperties(body));
+    simulationMutation.mutate({ body });
   };
 
   const handleReset = () => {
@@ -485,11 +520,26 @@ export function SimulatorFilterPanel({
               totalBudget={totalBudget}
               totalBudgetMin={totalBudgetMin}
               onTotalBudgetChange={setTotalBudget}
+              onTotalBudgetCommit={(value) =>
+                trackClientEvent('simulation_budget_update', {
+                  budget_scope: 'total',
+                  budget_bucket: getSimulationBudgetBucket(value * 10_000),
+                })
+              }
             />
             <FilterPeriodSection
               selectedPeriod={period}
               totalBudget={totalBudget}
-              onPeriodChange={setPeriod}
+              onPeriodChange={(value) => {
+                if (value !== period) {
+                  const periodCode = createSimulationRequest(
+                    { totalBudget, period: value, channelBudgets },
+                    selectedChannelIds,
+                  ).period;
+                  trackClientEvent('simulation_duration_select', { period: periodCode });
+                }
+                setPeriod(value);
+              }}
             />
             <FilterChannelSection
               selectedChannelIds={selectedChannelIds}
@@ -500,6 +550,13 @@ export function SimulatorFilterPanel({
               isPending={isPending}
               totalBudget={totalBudget}
               onBudgetChange={setChannelBudget}
+              onBudgetCommit={(channelId, value) =>
+                trackClientEvent('simulation_budget_update', {
+                  budget_scope: 'channel',
+                  budget_bucket: getSimulationBudgetBucket(value * 10_000),
+                  channel_id: channelId,
+                })
+              }
               onRemove={onChannelRemove}
             />
             <FilterLoadRecommendationButton

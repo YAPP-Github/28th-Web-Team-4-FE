@@ -1,6 +1,8 @@
 'use client';
 
 import type { JSX } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 
@@ -40,6 +42,7 @@ export function SavedResultsCard({
   recommendationsLoading = false,
   recommendationsError = false,
 }: SavedResultsCardProps): JSX.Element {
+  const queryClient = useQueryClient();
   const hasRecommendations = isLoggedIn && recommendations.length > 0;
 
   return (
@@ -61,6 +64,12 @@ export function SavedResultsCard({
           {hasRecommendations ? (
             <Link
               href="/mypage/saved-results"
+              onClick={() =>
+                captureAnalyticsEvent(queryClient, {
+                  name: 'saved_result_list_expand',
+                  properties: { result_type: 'recommendation' },
+                })
+              }
               className="gap-002 typo-body-sm text-text-low focus-visible:outline-sys-primary-default rounded-xxs flex items-center outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               더보기
