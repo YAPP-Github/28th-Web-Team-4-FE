@@ -3,6 +3,11 @@ import userEvent from '@testing-library/user-event';
 
 import { SimulatorChannelSelectionPage } from './simulator-channel-selection-page';
 
+const trackMock = vi.hoisted(() =>
+  vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
+);
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
+
 const { pushMock } = vi.hoisted(() => ({
   pushMock: vi.fn<(href: string) => void>(),
 }));
@@ -40,6 +45,7 @@ vi.mock('@/features/channel-selection', () => ({
 describe('SimulatorChannelSelectionPage', () => {
   beforeEach(() => {
     pushMock.mockReset();
+    trackMock.mockReset();
   });
 
   it('선택 화면의 제목과 실행 버튼을 보여준다', () => {
@@ -60,6 +66,7 @@ describe('SimulatorChannelSelectionPage', () => {
     expect(pushMock).toHaveBeenCalledWith(
       '/simulator?channelIds=channel-a&channelIds=channel-b&channelIds=channel-c',
     );
+    expect(trackMock).toHaveBeenCalledWith('simulator_run_started', { selected_channel_count: 3 });
   });
 
   it('기존 채널을 유지한 채 하나의 채널을 추가한다', async () => {
@@ -73,5 +80,6 @@ describe('SimulatorChannelSelectionPage', () => {
     expect(pushMock).toHaveBeenCalledWith(
       '/simulator?channelIds=channel-a&channelIds=channel-b&channelIds=channel-d&filterOpen=true',
     );
+    expect(trackMock).not.toHaveBeenCalled();
   });
 });

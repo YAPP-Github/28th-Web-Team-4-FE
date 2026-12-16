@@ -7,6 +7,7 @@ import type { SimulationResponse } from '@/shared/api/generated';
 import { SimulatorFilterPanel } from '@/features/simulator-filter';
 import { Flex } from '@/shared/ui/layout/flex';
 import { Button } from '@/shared/ui/button';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 
 export function SimulatorChannelSelectionButton({
   selectedChannelIds,
@@ -29,7 +30,10 @@ export function SimulatorChannelSelectionButton({
           tone="secondary"
           size="m"
           type="button"
-          onClick={() => setIsFilterOpen(true)}
+          onClick={() => {
+            trackClientEvent('simulation_filter_open', {});
+            setIsFilterOpen(true);
+          }}
           leftIcon={<SlidersHorizontal aria-hidden className="size-full" strokeWidth={2} />}
           className="bg-surface-highest px-024 shadow-drop-shadow-01 motion-safe:animate-simulator-channel-selection-enter [&>span>span]:gap-010 [&>span>span]:typo-subtitle-xxl pointer-events-auto h-11 rounded-[var(--radius-max)] backdrop-blur-[2px] motion-reduce:animate-none"
         >

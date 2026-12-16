@@ -8,6 +8,11 @@ import {
   SimulatorRecommendationSelectionScreen,
 } from './simulator-recommendation-selection-page';
 
+const trackMock = vi.hoisted(() =>
+  vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
+);
+vi.mock('@/shared/lib/analytics/track-client', () => ({ trackClientEvent: trackMock }));
+
 const { pushMock } = vi.hoisted(() => ({
   pushMock: vi.fn<(href: string) => void>(),
 }));
@@ -28,6 +33,7 @@ vi.mock('@/pages/simulator/api/use-save-simulation', () => ({
 describe('SimulatorRecommendationSelectionPage', () => {
   beforeEach(() => {
     pushMock.mockReset();
+    trackMock.mockReset();
   });
 
   it('추천 결과를 선택하는 화면과 페이지네이션을 보여준다', () => {
@@ -73,6 +79,10 @@ describe('SimulatorRecommendationSelectionPage', () => {
     expect(pushMock).toHaveBeenCalledWith(
       '/simulator?channelIds=recommendation-1-channel-1&channelIds=recommendation-1-channel-2&channelIds=recommendation-1-channel-3',
     );
+    expect(trackMock).toHaveBeenCalledWith('simulation_recommendation_import', {
+      channel_count: 3,
+    });
+    expect(trackMock).toHaveBeenCalledWith('simulator_run_started', { selected_channel_count: 3 });
   });
 
   it('추천 결과가 없으면 빈 상태와 추천받기 링크를 보여준다', () => {

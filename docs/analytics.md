@@ -189,3 +189,9 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - 비교 선택은 `recommendation_compare_add`, `recommendation_compare_remove`, `recommendation_compare_limit_reach`로 구분한다. `channel_id`는 API 채널 카탈로그 ID, `rank`는 목록의 1부터 시작하는 위치, `selected_count`는 동작 후 선택 수다. 저장 추천에서 열었으면 `entry_point=saved_result`다. 선택만으로 기존 `channel_comparison_started`는 보내지 않는다.
 - `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다.
 - 노출은 대상과 화면에서 확인 가능한 영역의 겹치는 면적이 절반 이상인 상태가 500ms 지속될 때다. 화면보다 긴 콘텐츠도 화면에 표시 가능한 영역을 기준으로 한다. 비활성 탭에서는 타이머를 중단한다.
+
+### 예산 시뮬레이션 계측 (CHA-207)
+
+직접 채널 선택과 추천 결과 가져오기는 선택 완료 시 `simulator_run_started`를 전송하며 추천 가져오기에만 `simulation_recommendation_import`를 추가한다. 기존 시뮬레이션에서 채널을 추가할 때는 새 시작으로 세지 않는다.
+
+필터 열기와 기간 선택은 사용자의 명시적인 동작에서 기록한다. 예산은 슬라이더 조작 완료 시에만 구간으로 변환해 전송한다. 계산 요청 직전에 `budget_simulation_start`, 최종 성공 또는 실패에 각각 `budget_simulation_complete` 또는 `budget_simulation_fail`을 기록한다. 원 단위 금액과 오류 메시지는 전송하지 않는다. 구간은 0, 50만 원 미만, 50만 원 이상 200만 원 미만, 200만 원 이상 500만 원 미만, 500만 원 이상 1000만 원 이하, 1000만 원 초과다.
