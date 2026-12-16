@@ -25,6 +25,27 @@ import type {
   ServiceTypeId,
 } from '@/features/ad-onboarding/model/common-onboarding-options';
 
+type FailureStage = 'file_read' | 'presign' | 'upload' | 'submit';
+const failureStages = new WeakMap<object, FailureStage>();
+function markFailure(error: unknown, stage: FailureStage): never {
+  if ((typeof error === 'object' && error !== null) || typeof error === 'function') {
+    failureStages.set(error, stage);
+  }
+  throw error;
+}
+export function getOnboardingFailureStage(error: unknown): FailureStage {
+  return (typeof error === 'object' && error !== null) || typeof error === 'function'
+    ? (failureStages.get(error) ?? 'submit')
+    : 'submit';
+}
+async function withFailureStage<T>(stage: FailureStage, action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    return markFailure(error, stage);
+  }
+}
+
 type ApiAgeBand = SubmitOnboardingRequest['targetAgeBands'][number];
 
 const ALL_API_AGE_BANDS: ApiAgeBand[] = [
@@ -181,22 +202,27 @@ async function getPerformanceFileKeyList(answer: RecommendOnboardingAnswer): Pro
   }
 
   if (fileList.some((file) => !file.file)) {
-    throw new Error('성과 파일을 읽지 못했어요. 파일을 다시 선택해 주세요.');
+    markFailure(new Error('성과 파일을 읽지 못했어요. 파일을 다시 선택해 주세요.'), 'file_read');
   }
 
-  const presignedResponse = await presignOnboardingPerformanceFiles({
-    body: {
-      files: fileList.map((file) => ({
-        fileName: file.name,
-        fileSizeBytes: file.size,
-      })),
-    },
-    throwOnError: true,
-  });
+  const presignedResponse = await withFailureStage('presign', () =>
+    presignOnboardingPerformanceFiles({
+      body: {
+        files: fileList.map((file) => ({
+          fileName: file.name,
+          fileSizeBytes: file.size,
+        })),
+      },
+      throwOnError: true,
+    }),
+  );
   const presignedFileList = presignedResponse.data.data;
 
   if (presignedFileList.length !== fileList.length) {
-    throw new Error('성과 파일 업로드 정보를 모두 받지 못했어요. 다시 시도해 주세요.');
+    markFailure(
+      new Error('성과 파일 업로드 정보를 모두 받지 못했어요. 다시 시도해 주세요.'),
+      'presign',
+    );
   }
 
   await uploadPerformanceFiles(fileList, presignedFileList);
@@ -219,7 +245,10 @@ async function uploadPerformanceFiles(
       const presignedFile = presignedFileList[index];
 
       if (!presignedFile || !uploadedFile.file) {
-        throw new Error('성과 파일을 읽지 못했어요. 파일을 다시 선택해 주세요.');
+        markFailure(
+          new Error('성과 파일을 읽지 못했어요. 파일을 다시 선택해 주세요.'),
+          'file_read',
+        );
       }
 
       try {
@@ -235,7 +264,10 @@ async function uploadPerformanceFiles(
           feature: 'recommend-onboarding',
           operation: 'performance-file-upload',
         });
-        throw new Error('성과 파일 업로드에 실패했어요. 다시 시도해 주세요.');
+        markFailure(
+          new Error('성과 파일 업로드에 실패했어요. 다시 시도해 주세요.', { cause: error }),
+          'upload',
+        );
       }
     }),
   );
@@ -277,9 +309,11 @@ export async function submitRecommendOnboarding(
   answer: RecommendOnboardingAnswer,
 ): Promise<OnboardingSubmitResponse> {
   const rawFileKeys = await getPerformanceFileKeyList(answer);
-  const response = await submitOnboarding({
-    body: createSubmitOnboardingRequest(answer, rawFileKeys),
-    throwOnError: true,
-  });
+  const response = await withFailureStage('submit', () =>
+    submitOnboarding({
+      body: createSubmitOnboardingRequest(answer, rawFileKeys),
+      throwOnError: true,
+    }),
+  );
   return response.data.data;
 }

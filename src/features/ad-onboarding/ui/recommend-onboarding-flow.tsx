@@ -1,7 +1,11 @@
 'use client';
 
 import { flushSync } from 'react-dom';
-import { useState, type JSX, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
+import { takeRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
+import { recordStep, stepValue } from '@/features/ad-onboarding/model/analytics';
 import { FormProvider, useFormContext, useWatch } from 'react-hook-form';
 
 import {
@@ -33,10 +37,11 @@ import { RecommendOnboardingStepContent } from './recommend-onboarding-step-cont
 
 export type RecommendOnboardingFlowProps = {
   initialDraft?: RecommendOnboardingDraft;
+  serviceNamePrefilled?: boolean;
   scrollContainerRef: RefObject<HTMLElement | null>;
   currentStep: number;
   onStepChange: (step: number) => void;
-  onComplete: (answer: RecommendOnboardingAnswer) => void;
+  onComplete: (answer: RecommendOnboardingAnswer) => void | boolean;
 };
 
 const ACTIVE_STEP_CLASS_NAME =
@@ -73,12 +78,17 @@ type EditSession =
  */
 export function RecommendOnboardingFlow({
   initialDraft,
+  serviceNamePrefilled = false,
   scrollContainerRef,
   currentStep,
   onStepChange,
   onComplete,
 }: RecommendOnboardingFlowProps): JSX.Element {
   const form = useRecommendOnboardingForm({ initialDraft });
+  const client = useQueryClient();
+  const lastView = useRef<string | null>(null);
+  const began = useRef(false);
+  const editValue = useRef<string | null>(null);
   const {
     activeStepRef,
     latestAnswerRef,
@@ -91,6 +101,25 @@ export function RecommendOnboardingFlow({
   const [furthestStep, setFurthestStep] = useState(currentStep);
   const editingStep = editSession?.stepIndex ?? null;
   useScrollToInitialStep({ currentStep, scrollToActiveStep });
+  useEffect(() => {
+    if (!began.current) {
+      began.current = true;
+      captureAnalyticsEvent(client, {
+        name: 'tutorial_begin',
+        properties: {
+          flow: 'recommendation',
+          entry_point: takeRecommendEntry(),
+          initial_step: RECOMMEND_ONBOARDING_STEP_ID_LIST[currentStep],
+          service_name_prefilled: serviceNamePrefilled,
+        },
+      });
+    }
+    const key = `${currentStep}:${editingStep !== null}`;
+    if (lastView.current !== key) {
+      lastView.current = key;
+      recordStep(client, 'onboarding_step_view', currentStep, editingStep !== null);
+    }
+  }, [client, currentStep, editingStep, serviceNamePrefilled]);
 
   return (
     <FormProvider {...form}>
@@ -104,6 +133,7 @@ export function RecommendOnboardingFlow({
         editingStep={editingStep}
         furthestStep={furthestStep}
         onEditStep={(step) => {
+          editValue.current = stepValue(form.getValues(), step);
           flushSync(() => {
             setEditSession(
               step === SERVICE_TYPE_STEP_INDEX
@@ -120,8 +150,23 @@ export function RecommendOnboardingFlow({
           scrollToActiveStep();
         }}
         onAdvance={() => {
+          if (
+            currentStep >= LAST_RECOMMEND_ONBOARDING_STEP_INDEX &&
+            onComplete(buildRecommendOnboardingAnswer(form.getValues())) === false
+          ) {
+            return;
+          }
+          const isEdit = editSession !== null;
+          recordStep(client, 'onboarding_step_complete', currentStep, isEdit);
+          if (
+            isEdit &&
+            editValue.current !== null &&
+            editValue.current !== stepValue(form.getValues(), currentStep)
+          ) {
+            recordStep(client, 'onboarding_answer_update', currentStep, true);
+          }
+          editValue.current = null;
           if (currentStep >= LAST_RECOMMEND_ONBOARDING_STEP_INDEX) {
-            onComplete(buildRecommendOnboardingAnswer(form.getValues()));
             return;
           }
 
@@ -132,6 +177,7 @@ export function RecommendOnboardingFlow({
           ) {
             flushSync(() => {
               form.setValue('adGoal', undefined);
+              editValue.current = stepValue(form.getValues(), AD_GOAL_STEP_INDEX);
               onStepChange(AD_GOAL_STEP_INDEX);
               setEditSession({
                 kind: 'ad-goal-reselection',

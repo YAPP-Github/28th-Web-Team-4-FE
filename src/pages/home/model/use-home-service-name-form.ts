@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, type FormEventHandler } from 'react';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
 import { useRouter } from 'next/navigation';
 import { createSerializer, parseAsString } from 'nuqs';
 
@@ -20,6 +22,12 @@ export function useHomeServiceNameForm() {
       return;
     }
 
+    trackClientEvent('home_feature_selected', {
+      feature: 'recommendation',
+      placement: 'finder',
+      service_name_prefilled: true,
+    });
+    markRecommendEntry();
     router.push(
       serializeRecommendOnboardingHref('/recommend', {
         serviceName: normalizedServiceName,

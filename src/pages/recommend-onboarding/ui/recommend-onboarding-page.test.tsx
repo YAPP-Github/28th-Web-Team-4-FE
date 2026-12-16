@@ -1,8 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
+import { StrictMode, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
+import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
 import { MAX_ONBOARDING_SERVICE_NAME_LENGTH } from '@/features/ad-onboarding/model/common-onboarding-options';
 
 import { RecommendOnboardingPage } from './recommend-onboarding-page';
@@ -26,7 +28,11 @@ vi.mock('@number-flow/react', () => ({
     createElement('span', undefined, `${value}${suffix}`),
 }));
 
-function renderRecommendOnboardingPage(props?: { initialServiceName?: string }) {
+function renderRecommendOnboardingPage(
+  props?: { initialServiceName?: string },
+  capture?: AnalyticsCapture,
+  strict = false,
+) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -34,11 +40,15 @@ function renderRecommendOnboardingPage(props?: { initialServiceName?: string }) 
     },
   });
 
-  return render(
+  if (capture) {
+    configureAnalyticsCapture(queryClient, capture);
+  }
+  const app = (
     <QueryClientProvider client={queryClient}>
       <RecommendOnboardingPage {...props} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  return render(strict ? <StrictMode>{app}</StrictMode> : app);
 }
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -76,6 +86,7 @@ function getServiceTypeEditButton(): HTMLElement {
 
 describe('RecommendOnboardingPage', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     pushMock.mockReset();
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
       matches: false,
@@ -102,6 +113,46 @@ describe('RecommendOnboardingPage', () => {
   afterEach(() => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
     vi.restoreAllMocks();
+  });
+
+  it('홈 사전 입력 진입에서 첫 단계와 진입 이벤트를 중복 없이 기록한다', () => {
+    const capture = vi.fn<AnalyticsCapture>();
+    markRecommendEntry();
+    renderRecommendOnboardingPage({ initialServiceName: '비밀 서비스명' }, capture, true);
+    expect(capture.mock.calls[0][0]).toMatchObject({
+      name: 'tutorial_begin',
+      properties: { entry_point: 'home', initial_step: 'category', service_name_prefilled: true },
+    });
+    expect(capture.mock.calls[1][0]).toMatchObject({
+      name: 'onboarding_step_view',
+      properties: { step_name: 'category', step_number: 2, total_steps: 8, is_edit: false },
+    });
+    expect(JSON.stringify(capture.mock.calls)).not.toContain('비밀 서비스명');
+  });
+
+  it('단계 완료와 서비스 형태 수정 및 광고 목표 재선택을 순서대로 기록한다', async () => {
+    const capture = vi.fn<AnalyticsCapture>();
+    const user = userEvent.setup();
+    renderRecommendOnboardingPage(undefined, capture);
+    await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
+    await user.click(getServiceTypeEditButton());
+    await user.click(screen.getByText('모바일 앱'));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await user.click(screen.getByText('앱 설치'));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    const events = capture.mock.calls.map(([event]) => event);
+    expect(events.filter((event) => event.name === 'onboarding_answer_update')).toEqual([
+      {
+        name: 'onboarding_answer_update',
+        properties: { step_name: 'service-type', step_number: 3, total_steps: 8, is_edit: true },
+      },
+      {
+        name: 'onboarding_answer_update',
+        properties: { step_name: 'ad-goal', step_number: 5, total_steps: 8, is_edit: true },
+      },
+    ]);
+    expect(events.filter((event) => event.name === 'tutorial_begin')).toHaveLength(1);
+    expect(JSON.stringify(events)).not.toContain('채소집');
   });
 
   it('renders the first onboarding question', () => {

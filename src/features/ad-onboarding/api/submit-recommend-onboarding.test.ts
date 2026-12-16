@@ -7,6 +7,7 @@ import type { RecommendOnboardingAnswer } from '@/features/ad-onboarding/model/o
 import {
   createSubmitOnboardingRequest,
   submitRecommendOnboarding,
+  getOnboardingFailureStage,
 } from './submit-recommend-onboarding';
 
 vi.mock('@/shared/api/generated', () => ({
@@ -241,6 +242,30 @@ describe('submitRecommendOnboarding', () => {
     });
   });
 
+  it('제출 실패는 원본 오류를 유지하면서 제출 단계로 분류한다', async () => {
+    const error = new Error('private server details');
+    submitOnboardingMock.mockRejectedValue(error);
+    await expect(submitRecommendOnboarding(baseAnswer)).rejects.toBe(error);
+    expect(getOnboardingFailureStage(error)).toBe('submit');
+  });
+
+  it('업로드 파일을 읽을 수 없을 때 제출하지 않고 파일 읽기 단계로 분류한다', async () => {
+    const answer = {
+      ...baseAnswer,
+      adExperience: {
+        type: 'EXPERIENCED',
+        performanceInput: {
+          mode: 'UPLOAD',
+          fileList: [{ id: 'first', name: 'private.csv', size: 3 }],
+        },
+      },
+    } as const satisfies RecommendOnboardingAnswer;
+    const error = await submitRecommendOnboarding(answer).catch((caught: unknown) => caught);
+    expect(getOnboardingFailureStage(error)).toBe('file_read');
+    expect(presignOnboardingPerformanceFilesMock).not.toHaveBeenCalled();
+    expect(submitOnboardingMock).not.toHaveBeenCalled();
+  });
+
   it('does not submit onboarding when a performance file upload fails', async () => {
     const file = new File(['one'], 'first.csv', { type: 'text/csv' });
     const answer = {
@@ -273,9 +298,9 @@ describe('submitRecommendOnboarding', () => {
     const uploadError = new Error('upload failed');
     kyPutMock.mockRejectedValue(uploadError);
 
-    await expect(submitRecommendOnboarding(answer)).rejects.toThrow(
-      '성과 파일 업로드에 실패했어요.',
-    );
+    const error = await submitRecommendOnboarding(answer).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(getOnboardingFailureStage(error)).toBe('upload');
     expect(captureExceptionMock).toHaveBeenCalledWith(uploadError, {
       tags: {
         feature: 'recommend-onboarding',
