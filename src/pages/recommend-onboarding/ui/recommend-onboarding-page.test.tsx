@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
+import * as onboardingApi from '@/features/ad-onboarding/api/submit-recommend-onboarding';
 import { MAX_ONBOARDING_SERVICE_NAME_LENGTH } from '@/features/ad-onboarding/model/common-onboarding-options';
 
 import { RecommendOnboardingPage } from './recommend-onboarding-page';
@@ -153,6 +154,40 @@ describe('RecommendOnboardingPage', () => {
     ]);
     expect(events.filter((event) => event.name === 'tutorial_begin')).toHaveLength(1);
     expect(JSON.stringify(events)).not.toContain('채소집');
+  });
+
+  it('제출 실패와 재시도를 별도로 기록하고 성공한 제출만 결과 화면으로 이동한다', async () => {
+    const capture = vi.fn<AnalyticsCapture>();
+    const user = userEvent.setup();
+    const submit = vi
+      .spyOn(onboardingApi, 'submitRecommendOnboarding')
+      .mockRejectedValueOnce(new Error('private error'))
+      .mockResolvedValueOnce({ onboardingId: 'test-id', createdAt: '2026-01-01' });
+    renderRecommendOnboardingPage(undefined, capture);
+    await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await user.click(screen.getByText('1주 이하'));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await user.click(screen.getByText('광고 운영은 처음이에요'));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(capture.mock.calls.some(([event]) => event.name === 'onboarding_submit_fail')).toBe(
+        true,
+      ),
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/recommend/onboarding/test-id'));
+    const events = capture.mock.calls.map(([event]) => event);
+    expect(events.filter((event) => event.name === 'onboarding_submit_fail')).toEqual([
+      {
+        name: 'onboarding_submit_fail',
+        properties: { failure_stage: 'submit', error_code: 'unknown' },
+      },
+    ]);
+    expect(JSON.stringify(events)).not.toContain('private error');
   });
 
   it('renders the first onboarding question', () => {
