@@ -1,3 +1,4 @@
+/** 직접 fetch의 HTTP 실패와 본문 읽기 오류를 구분한다. */
 import { ensureResponseOk, parseJsonResponse } from './response';
 
 describe('API response helpers', () => {
@@ -34,6 +35,15 @@ describe('API response helpers', () => {
     });
   });
 
+  it.each([new DOMException('cancelled', 'AbortError'), new TypeError('disconnected')])(
+    '오류 본문을 읽던 중 발생한 예외를 그대로 전달한다 (%s)',
+    async (error) => {
+      const response = new Response(null, { status: 503 });
+      vi.spyOn(response, 'json').mockRejectedValue(error);
+      await expect(ensureResponseOk(response)).rejects.toBe(error);
+    },
+  );
+
   it('does not allow response body fields to overwrite Error fields', async () => {
     const body = {
       name: 'ExternalError',
@@ -46,7 +56,7 @@ describe('API response helpers', () => {
     });
 
     await expect(ensureResponseOk(response)).rejects.toMatchObject({
-      name: 'ApiResponseError',
+      name: 'ApiError',
       message: 'HTTP 500 Internal Server Error',
       error: body.error,
       body,

@@ -1,3 +1,4 @@
+/** 서버 요청별·브라우저 공용 QueryClient를 구성한다. */
 import {
   defaultShouldDehydrateQuery,
   environmentManager,
@@ -6,9 +7,12 @@ import {
   QueryClient,
 } from '@tanstack/react-query';
 
+import { registerApiErrorInterceptor } from '@/shared/api/api-error-interceptor';
 import { captureQueryError } from '@/shared/lib/sentry/error-reporting';
 
 function makeQueryClient() {
+  // 서버 사전 조회도 해당 번들의 SDK에 오류 계약을 등록한다.
+  registerApiErrorInterceptor();
   return new QueryClient({
     mutationCache: new MutationCache({
       onError: (error) => captureQueryError(error, 'mutation'),

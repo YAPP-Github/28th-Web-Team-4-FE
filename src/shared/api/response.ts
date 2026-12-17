@@ -1,61 +1,26 @@
-type JsonObject = Record<string, unknown>;
+/** 직접 fetch 호출의 HTTP 실패와 성공 응답 파싱 실패를 구분한다. */
+import { ApiError, markApiClientError } from './api-error';
 
-class ApiResponseError extends Error {
-  readonly body: unknown;
-  readonly error?: unknown;
-  readonly status: number;
-  readonly statusText: string;
-
-  constructor(response: Response, body: unknown) {
-    super(`HTTP ${response.status} ${response.statusText}`.trim());
-    this.name = 'ApiResponseError';
-
-    if (isJsonObject(body) && 'error' in body) {
-      this.error = body.error;
-    }
-
-    this.body = body;
-    this.status = response.status;
-    this.statusText = response.statusText;
-  }
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-async function parseJsonSafely(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return undefined;
-  }
-}
-
-function createResponseError(response: Response, body: unknown): ApiResponseError {
-  return new ApiResponseError(response, body);
-}
-
-async function getResponseError(response: Response): Promise<ApiResponseError> {
-  return createResponseError(response, await parseJsonSafely(response));
-}
-
+/** 오류 응답은 JSON을 읽을 수 없더라도 HTTP 상태를 보존한다. */
 export async function ensureResponseOk(response: Response): Promise<void> {
   if (!response.ok) {
-    throw await getResponseError(response);
+    const body: unknown = await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) {
+        return undefined;
+      }
+      // 본문을 읽던 중의 취소·연결 오류는 요청자가 원래 예외로 처리한다.
+      throw error;
+    });
+    throw new ApiError(response, body);
   }
 }
 
+/** 성공 응답의 JSON 파싱 실패는 실제 상태를 연결한 원본 예외로 전달한다. */
 export async function parseJsonResponse<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    throw await getResponseError(response);
+  await ensureResponseOk(response);
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    throw markApiClientError(error, response);
   }
-
-  const body = await parseJsonSafely(response);
-
-  if (body === undefined) {
-    throw createResponseError(response, body);
-  }
-
-  return body as T;
 }

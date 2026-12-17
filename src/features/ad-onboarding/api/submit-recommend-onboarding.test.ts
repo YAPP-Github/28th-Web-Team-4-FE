@@ -301,7 +301,8 @@ describe('submitRecommendOnboarding', () => {
     const error = await submitRecommendOnboarding(answer).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
     expect(getOnboardingFailureStage(error)).toBe('upload');
-    expect(captureExceptionMock).toHaveBeenCalledWith(uploadError, {
+    expect(error).toMatchObject({ name: 'OnboardingUploadError', cause: uploadError });
+    expect(captureExceptionMock).toHaveBeenCalledWith(error, {
       tags: {
         feature: 'recommend-onboarding',
         operation: 'performance-file-upload',
