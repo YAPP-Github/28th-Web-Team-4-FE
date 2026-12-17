@@ -1285,6 +1285,59 @@ describe('ComparePage', () => {
     expect(trackMock).not.toHaveBeenCalledWith('result_save_submitted', expect.anything());
   });
 
+  it('비회원의 로그인 안내 노출과 저장 시도를 독립적으로 기록한다', async () => {
+    let showPrompt: (() => void) | undefined;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          if (target.textContent !== '로그인 후 저장 가능해요') {
+            return;
+          }
+          showPrompt = () =>
+            this.callback(
+              [
+                {
+                  target,
+                  isIntersecting: true,
+                  boundingClientRect: new DOMRect(0, 0, 160, 20),
+                  intersectionRect: new DOMRect(0, 0, 160, 10),
+                  rootBounds: new DOMRect(0, 0, 390, 844),
+                } as IntersectionObserverEntry,
+              ],
+              this as unknown as IntersectionObserver,
+            );
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      renderCompareResultPage('?channels=channel-naver,channel-kakao', undefined, {
+        authenticated: false,
+      });
+      const button = await screen.findByRole('button', { name: '결과 저장하기' });
+      await waitFor(() => expect(showPrompt).toBeDefined());
+      vi.useFakeTimers();
+      showPrompt?.();
+      vi.advanceTimersByTime(499);
+      expect(trackMock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(trackMock).toHaveBeenCalledExactlyOnceWith('result_save_login_prompt_viewed', {
+        result_type: 'comparison',
+      });
+      fireEvent.click(button);
+      expect(trackMock).toHaveBeenCalledTimes(2);
+      expect(trackMock).toHaveBeenLastCalledWith('result_save_attempted', {
+        result_type: 'comparison',
+        is_logged_in: false,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('비로그인 사용자는 맞춤 비교 구간 대신 로그인 안내를 보여준다', async () => {
     renderCompareResultPage('?channels=channel-naver,channel-kakao', undefined, {
       authenticated: false,

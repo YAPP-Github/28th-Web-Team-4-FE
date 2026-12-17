@@ -7,10 +7,6 @@ import {
   cloneElement,
   createContext,
   use,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
   type MouseEventHandler,
   type ComponentProps,
   type ReactElement,
@@ -18,6 +14,7 @@ import {
   type RefCallback,
 } from 'react';
 import { captureAnalyticsEvent } from './capture';
+import { useVisibilityObserver } from './use-visibility-observer';
 import type {
   AnalyticsEvent,
   AnalyticsEventKey,
@@ -202,67 +199,17 @@ function View<K extends ViewKey, P extends Input<NoInfer<K>>>({
   viewKey,
   children,
 }: ViewProps<K, P>) {
-  const [target, setTarget] = useState<Element | null>(null);
   const track = useAnalytics();
   const { screen } = useScope();
-  const sent = useRef(false);
-  const report = useEffectEvent(() => track<K, P>(event, properties));
+  const ref = useVisibilityObserver({
+    basis: 'target',
+    screen,
+    event,
+    viewKey,
+    onVisible: () => track<K, P>(event, properties),
+  });
 
-  useEffect(() => {
-    sent.current = false;
-  }, [screen, event, viewKey]);
-
-  useEffect(() => {
-    if (!target || sent.current || typeof IntersectionObserver === 'undefined') {
-      return;
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let observer: IntersectionObserver | undefined;
-
-    function stop() {
-      clearTimeout(timer);
-      timer = undefined;
-      observer?.disconnect();
-      observer = undefined;
-    }
-    function observe() {
-      stop();
-      if (!target || document.visibilityState !== 'visible' || sent.current) {
-        return;
-      }
-      observer = new IntersectionObserver(
-        (entries, source) => {
-          if (source !== observer || document.visibilityState !== 'visible') {
-            return;
-          }
-          for (const entry of entries) {
-            if (!entry.isIntersecting || entry.intersectionRatio < 0.5) {
-              clearTimeout(timer);
-              timer = undefined;
-            } else {
-              timer ??= setTimeout(() => {
-                if (document.visibilityState === 'visible' && !sent.current) {
-                  sent.current = true;
-                  stop();
-                  report();
-                }
-              }, 500);
-            }
-          }
-        },
-        { threshold: 0.5 },
-      );
-      observer.observe(target);
-    }
-    observe();
-    document.addEventListener('visibilitychange', observe);
-    return () => {
-      document.removeEventListener('visibilitychange', observe);
-      stop();
-    };
-  }, [target, screen, event, viewKey]);
-
-  return children(setTarget);
+  return children(ref);
 }
 
 export const Analytics = {
