@@ -7,8 +7,8 @@ import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
 import { submitRecommendOnboarding } from '@/features/ad-onboarding/api/submit-recommend-onboarding';
 import { ResultSaveButton, type ResultSaveButtonStatus } from '@/features/result-save-action';
 import { getApiErrorCode, getApiErrorMessage } from '@/shared/api/api-error';
+import { getAnalyticsErrorCode } from '@/shared/lib/analytics/classification';
 import { ANALYTICS_EVENTS } from '@/shared/lib/analytics/events';
-import { getSaveAnalyticsErrorCode } from '@/shared/lib/analytics/save-error';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { useSaveRecommendation } from '@/pages/recommend-result/api/use-save-recommendation';
 import { showWarningToast } from '@/shared/ui/toast';
@@ -65,7 +65,7 @@ export function RecommendResultSaveAction({
   const trackFailure = (error: unknown): void => {
     trackClientEvent('recommendation_save_fail', {
       channel_count: channelCount,
-      error_code: getSaveAnalyticsErrorCode(error),
+      error_code: getAnalyticsErrorCode(error),
     });
   };
 
