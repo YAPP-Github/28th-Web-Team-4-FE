@@ -17,12 +17,12 @@ import { Modal } from '@/shared/ui/modal';
 import { Text } from '@/shared/ui/text';
 import { estimateSimulationMutation } from '@/shared/api/generated/@tanstack/react-query.gen';
 import type { SimulationResponse } from '@/shared/api/generated';
-import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import {
-  getSimulationAnalyticsProperties,
-  getSimulationBudgetBucket,
-  getSimulationErrorCode,
-} from '@/features/simulator-filter/lib/simulation-analytics';
+  getAnalyticsBudgetBucket,
+  getAnalyticsErrorCode,
+} from '@/shared/lib/analytics/classification';
+import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import { getSimulationAnalyticsProperties } from '@/features/simulator-filter/lib/simulation-analytics';
 
 import {
   FILTER_PERIOD_OPTIONS,
@@ -437,7 +437,7 @@ export function SimulatorFilterPanel({
     onError: (error, variables) => {
       trackClientEvent('budget_simulation_fail', {
         ...getSimulationAnalyticsProperties(variables.body),
-        error_code: getSimulationErrorCode(error),
+        error_code: getAnalyticsErrorCode(error),
       });
       setApplyError('시뮬레이션 결과를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
     },
@@ -523,7 +523,7 @@ export function SimulatorFilterPanel({
               onTotalBudgetCommit={(value) =>
                 trackClientEvent('simulation_budget_update', {
                   budget_scope: 'total',
-                  budget_bucket: getSimulationBudgetBucket(value * 10_000),
+                  budget_bucket: getAnalyticsBudgetBucket(value * 10_000),
                 })
               }
             />
@@ -553,7 +553,7 @@ export function SimulatorFilterPanel({
               onBudgetCommit={(channelId, value) =>
                 trackClientEvent('simulation_budget_update', {
                   budget_scope: 'channel',
-                  budget_bucket: getSimulationBudgetBucket(value * 10_000),
+                  budget_bucket: getAnalyticsBudgetBucket(value * 10_000),
                   channel_id: channelId,
                 })
               }

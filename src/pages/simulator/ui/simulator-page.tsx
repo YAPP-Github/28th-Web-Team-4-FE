@@ -4,6 +4,7 @@ import { useState, type JSX } from 'react';
 import { useRouter } from 'next/navigation';
 import type { SimulationResponse } from '@/shared/api/generated';
 
+import { Analytics } from '@/shared/lib/analytics/analytics';
 import { Box } from '@/shared/ui/layout/box';
 import { Flex } from '@/shared/ui/layout/flex';
 import { Stack } from '@/shared/ui/layout/stack';
@@ -92,12 +93,14 @@ export function SimulatorPage({
         </Stack>
       </Flex>
       {!isSavedResult && isLogin && isChannelSelectionComplete ? (
-        <SimulatorChannelSelectionButton
-          selectedChannelIds={selectedChannelIds}
-          initialFilterOpen={initialFilterOpen}
-          onSimulationResult={setSimulationResult}
-          onChannelRemove={handleChannelRemove}
-        />
+        <Analytics.Screen name="simulation_result" isLoggedIn={isLogin}>
+          <SimulatorChannelSelectionButton
+            selectedChannelIds={selectedChannelIds}
+            initialFilterOpen={initialFilterOpen}
+            onSimulationResult={setSimulationResult}
+            onChannelRemove={handleChannelRemove}
+          />
+        </Analytics.Screen>
       ) : null}
     </Stack>
   );

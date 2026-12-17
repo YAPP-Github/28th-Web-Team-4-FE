@@ -188,6 +188,19 @@ describe('openChannelDetailModal', () => {
         }
       },
     );
+    async function showActivePanel() {
+      await waitFor(() => expect(active.size).toBe(1));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        for (const observer of active) {
+          observer.emit();
+        }
+        vi.advanceTimersByTime(500);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
     try {
       const capture = vi.fn<AnalyticsCapture>();
       const user = userEvent.setup();
@@ -200,11 +213,9 @@ describe('openChannelDetailModal', () => {
       expect(capture).not.toHaveBeenCalled();
       pending.resolve(createDetailResponse());
       expect(await screen.findByText('메타 광고 상세 설명')).toBeVisible();
-      for (const observer of active) {
-        observer.emit();
-      }
-      await waitFor(() => expect(capture).toHaveBeenCalledTimes(2));
-      expect(capture).toHaveBeenCalledWith({
+      await showActivePanel();
+      expect(capture).toHaveBeenCalledTimes(2);
+      expect(capture).toHaveBeenNthCalledWith(1, {
         name: 'channel_detail_view',
         properties: {
           channel_id: CHANNEL.id,
@@ -213,7 +224,7 @@ describe('openChannelDetailModal', () => {
           is_logged_in: true,
         },
       });
-      expect(capture).toHaveBeenCalledWith({
+      expect(capture).toHaveBeenNthCalledWith(2, {
         name: 'channel_detail_tab_view',
         properties: {
           channel_id: CHANNEL.id,
@@ -229,10 +240,8 @@ describe('openChannelDetailModal', () => {
           'true',
         ),
       );
-      for (const observer of active) {
-        observer.emit();
-      }
-      await waitFor(() => expect(capture).toHaveBeenCalledTimes(3));
+      await showActivePanel();
+      expect(capture).toHaveBeenCalledTimes(3);
       expect(capture).toHaveBeenLastCalledWith({
         name: 'channel_detail_tab_view',
         properties: {
@@ -242,6 +251,27 @@ describe('openChannelDetailModal', () => {
           is_logged_in: true,
         },
       });
+
+      // 탭을 빠르게 전환하면 애니메이션 중인 이전 패널은 노출 집계에서 빠진다.
+      await user.click(screen.getByRole('tab', { name: '타깃층' }));
+      await user.click(screen.getByRole('tab', { name: '핵심 요약' }));
+      await showActivePanel();
+      expect(capture).toHaveBeenCalledTimes(4);
+      expect(capture.mock.calls[3][0]).toMatchObject({
+        name: 'channel_detail_tab_view',
+        properties: { tab_name: 'summary' },
+      });
+
+      await user.click(screen.getByRole('button', { name: '닫기' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.click(screen.getByRole('button', { name: '상세보기' }));
+      expect(await screen.findByText('메타 광고 상세 설명')).toBeVisible();
+      await showActivePanel();
+      expect(capture).toHaveBeenCalledTimes(6);
+      expect(capture.mock.calls.slice(4).map(([event]) => event.name)).toEqual([
+        'channel_detail_view',
+        'channel_detail_tab_view',
+      ]);
     } finally {
       vi.unstubAllGlobals();
     }

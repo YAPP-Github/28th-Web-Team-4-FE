@@ -8,6 +8,7 @@ import type {
   SavedResultTabKind,
   SavedSimulation,
 } from '@/pages/mypage/model/my-page-content';
+import { Analytics } from '@/shared/lib/analytics/analytics';
 import { Stack } from '@/shared/ui/layout/stack';
 import { VStack } from '@/shared/ui/layout/v-stack';
 import { Text } from '@/shared/ui/text';
@@ -102,21 +103,23 @@ export function SavedResultsPage({
               >
                 저장된 결과
               </Text>
-              <SavedResultsTabs
-                isLoggedIn={isLoggedIn}
-                recommendations={pageRecommendations}
-                comparisons={comparisons}
-                simulations={simulations}
-                linkRecommendations
-                recommendationsLoading={recommendationsLoading}
-                recommendationsError={recommendationsError || isError}
-                comparisonsLoading={comparisonsLoading}
-                comparisonsError={comparisonsError}
-                simulationsLoading={simulationsLoading}
-                simulationsError={simulationsError}
-                value={activeTab}
-                onValueChange={onTabChange}
-              />
+              <Analytics.Screen name="saved_results" isLoggedIn={isLoggedIn}>
+                <SavedResultsTabs
+                  isLoggedIn={isLoggedIn}
+                  recommendations={pageRecommendations}
+                  comparisons={comparisons}
+                  simulations={simulations}
+                  linkRecommendations
+                  recommendationsLoading={recommendationsLoading}
+                  recommendationsError={recommendationsError || isError}
+                  comparisonsLoading={comparisonsLoading}
+                  comparisonsError={comparisonsError}
+                  simulationsLoading={simulationsLoading}
+                  simulationsError={simulationsError}
+                  value={activeTab}
+                  onValueChange={onTabChange}
+                />
+              </Analytics.Screen>
             </Stack>
             <SavedResultsPagination
               currentPage={safeCurrentPage}

@@ -1,27 +1,18 @@
-import { getSimulationBudgetBucket, getSimulationErrorCode } from './simulation-analytics';
+import { getSimulationAnalyticsProperties } from './simulation-analytics';
 
-describe('simulation analytics privacy buckets', () => {
-  it.each([
-    [0, 'zero'],
-    [1, 'under_500k'],
-    [499_999, 'under_500k'],
-    [500_000, '500k_to_under_2m'],
-    [1_999_999, '500k_to_under_2m'],
-    [2_000_000, '2m_to_under_5m'],
-    [4_999_999, '2m_to_under_5m'],
-    [5_000_000, '5m_to_10m'],
-    [10_000_000, '5m_to_10m'],
-    [10_000_001, 'over_10m'],
-    [-1, 'unknown'],
-    [NaN, 'unknown'],
-  ])('maps %s won to %s', (won, bucket) => {
-    expect(getSimulationBudgetBucket(won)).toBe(bucket);
-  });
-  it('classifies errors without sending messages', () => {
-    expect(getSimulationErrorCode(new TypeError('secret'))).toBe('network_error');
-    expect(getSimulationErrorCode({ response: new Response(null, { status: 500 }) })).toBe(
-      'server_error',
-    );
-    expect(getSimulationErrorCode(new Error('secret'))).toBe('unknown');
+it('계산 요청의 원 단위 금액과 채널별 배분 정보에서 구간·기간·개수만 추출한다', () => {
+  expect(
+    getSimulationAnalyticsProperties({
+      totalBudgetWon: 2_000_000,
+      period: 'M1',
+      allocations: [
+        { channelId: 'channel-a', budgetWon: 500_000, allocationPct: 25 },
+        { channelId: 'channel-b', budgetWon: 1_500_000, allocationPct: 75 },
+      ],
+    }),
+  ).toEqual({
+    budget_bucket: '2m_to_under_5m',
+    period: 'M1',
+    channel_count: 2,
   });
 });

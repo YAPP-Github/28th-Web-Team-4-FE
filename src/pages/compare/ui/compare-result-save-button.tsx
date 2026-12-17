@@ -5,8 +5,8 @@ import { overlay } from 'overlay-kit';
 
 import { ResultSaveButton, type ResultSaveButtonStatus } from '@/features/result-save-action';
 import { getApiErrorMessage } from '@/shared/api/api-error';
+import { getAnalyticsErrorCode } from '@/shared/lib/analytics/classification';
 import { ANALYTICS_EVENTS } from '@/shared/lib/analytics/events';
-import { getSaveAnalyticsErrorCode } from '@/shared/lib/analytics/save-error';
 import { useVisibleContent } from '@/shared/lib/analytics/use-visible-content';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { useSaveChannelComparison } from '@/pages/compare/api/use-save-channel-comparison';
@@ -85,7 +85,7 @@ export function CompareResultSaveButton({
           trackClientEvent('channel_comparison_save_fail', {
             entry_point: 'comparison_result',
             channel_count: channelIds.length,
-            error_code: getSaveAnalyticsErrorCode(error),
+            error_code: getAnalyticsErrorCode(error),
           });
           showWarningToast(getApiErrorMessage(error, SAVE_CHANNEL_COMPARISON_ERROR_MESSAGE), {
             id: SAVE_CHANNEL_COMPARISON_ERROR_TOAST_ID,
@@ -135,7 +135,7 @@ export function CompareResultSaveButton({
             trackClientEvent('channel_comparison_save_fail', {
               entry_point: 'comparison_result',
               channel_count: channelIds.length,
-              error_code: getSaveAnalyticsErrorCode(error),
+              error_code: getAnalyticsErrorCode(error),
             });
             showWarningToast(getApiErrorMessage(error, SAVE_CHANNEL_COMPARISON_ERROR_MESSAGE), {
               id: SAVE_CHANNEL_COMPARISON_ERROR_TOAST_ID,

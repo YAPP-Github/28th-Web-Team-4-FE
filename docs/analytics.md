@@ -46,34 +46,68 @@ SDK 호출은 각각 `try/catch`로 격리한다. PostHog 실패가 GA4 전송�
 
 ### 화면·클릭·노출을 구분한다
 
-`Analytics.Screen`은 화면과 진입점, 로그인 상태를 제공한다. 화면 진입만으로 제품 이벤트를 전송하지 않는다. `Scope`는 부모 값 중 명시한 값만 덮어쓴다. 아래는 호출 예시이며 실제 화면 계측은 사용자 여정별로 추가한다.
+`Analytics.Screen`은 하위 컴포넌트에 화면 맥락을 제공한다. 화면 진입만으로 제품 이벤트를 전송하지 않는다. 홈(`home`), 마이페이지 미리보기(`mypage`), 저장 목록(`saved_results`), 시뮬레이션 결과(`simulation_result`)에서 현재 화면과 확인된 로그인 상태를 전달한다. 세션 조회 중인 홈에서는 `is_logged_in`을 생략한다. 유입 경로를 확인할 수 없으면 `entry_point`도 생략한다. 이벤트 자체가 요구하는 필수 맥락이 빠지면 해당 이벤트를 전송하지 않는다. 같은 화면에서 하위 위치 구분이 필요한 경우에만 `Analytics.Scope`로 부모 맥락 중 필요한 값만 덮어쓴다.
+
+마이페이지의 더보기는 현재 선택한 탭과 관계없이 추천 목록으로 이동한다. 시뮬레이션의 필터 열기는 사용자가 버튼을 누를 때만 기록한다.
 
 ```tsx
 import { Analytics } from '@/shared/lib/analytics/analytics';
 
-<Analytics.Screen name="saved_results" entryPoint="mypage" isLoggedIn={isLoggedIn}>
-  <Analytics.Scope section="list">
-    <Analytics.Click event="saved_result_open" properties={{ result_type: 'comparison' }}>
-      <button type="button" onClick={openComparison}>저장 결과 열기</button>
-    </Analytics.Click>
-  </Analytics.Scope>
+<Analytics.Screen name="mypage" isLoggedIn={isLoggedIn}>
+  <Analytics.Link
+    event="saved_result_list_expand"
+    properties={{ result_type: 'recommendation' }}
+    href="/mypage/saved-results"
+  >
+    더보기
+  </Analytics.Link>
+</Analytics.Screen>;
+
+<Analytics.Screen name="simulation_result" isLoggedIn={isLogin}>
+  <Analytics.Button
+    event="simulation_filter_open"
+    properties={{}}
+    frame="button"
+    type="button"
+    onClick={() => setIsFilterOpen(true)}
+  >
+    필터 조정하기
+  </Analytics.Button>
 </Analytics.Screen>;
 ```
 
+- 활성화 자체를 기록하는 버튼과 링크에는 선언형 API를 쓴다. 전환한 핸들러에서 같은 이벤트를 직접 전송하지 않는다.
+- 즉시 저장은 활성 상태 확인 → `result_save_attempted` → `result_save_submitted` → 최종 결과 순서를 지키도록 핸들러에 둔다. 폼 제출, 탭·비교 선택 변경, 계산 요청, 로그인·저장 성공과 실패는 실제 결과를 아는 지점에서 명령형으로 기록한다.
 - `Analytics.Button`과 `Analytics.Link`는 같은 Click 계약으로 공유 Button과 Next Link를 감싼다. 두 컴포넌트를 합성해 같은 이벤트를 기록할 때는 클릭당 한 번만 전송한다. 링크를 `Button`의 `render`로 사용할 때는 `nativeButton={false}`를 지정한다.
 - Click은 이벤트 목록에 등록한 클릭만 받는다. 단일 자식의 기존 onClick이 끝난 후 같은 QueryClient의 수집기에 전달한다. 커스텀 컴포넌트는 onClick을 전달해야 한다. 조건부 실행이나 API 결과는 `const track = useAnalytics()`로 얻은 함수로 실제 완료한 곳에서 기록한다.
 - View에는 로딩이 끝난 콘텐츠의 실제 DOM 요소를 연결한다. 화면에 50% 이상이 연속 500ms 보이면 한 번 전송한다. 비활성 탭에서 타이머를 중단하고 복귀하면 다시 측정한다. 재조회나 속성 변경만으로 반복 전송하지 않는다. 콘텐츠가 교체되면 viewKey를 바꾼다. 화면 재진입 시 다시 집계한다.
 - 테스트에서는 `configureAnalyticsCapture(client, capture)`로 QueryClient에 수집기를 연결한다. 반환된 해제 함수를 호출하면 해당 수집기를 제거한다. 비교 시도 이벤트는 기존 도메인 수집기를 사용한다.
 
+### 노출과 렌더 시점을 구분한다
+
+일반 요소와 긴 콘텐츠는 활성 탭에서 기준 면적의 50% 이상이 연속 500ms 동안 화면과 교차해야 한다. 두 방식 모두 로딩이 끝난 콘텐츠의 실제 DOM에 ref를 연결한다.
+
+| 기준 | 예시 |
+| --- | --- |
+| `Analytics.View`는 대상 전체 면적을 기준으로 한다. | 너비 800px, 높이 400px인 카드가 가로로 모두 보인다면 세로 200px부터 측정한다. |
+| `useVisibleContent`는 각 축에서 대상과 뷰포트 중 작은 길이를 선택해 두 길이를 곱한다. | 높이 3,000px인 상세 패널을 높이 1,000px인 화면에서 가로로 모두 볼 수 있다면 세로 500px부터 측정한다. |
+| 실제 렌더 시점을 기록하는 이벤트에는 면적이나 시간 조건을 적용하지 않는다. | `onboarding_step_view`는 질문이 활성화될 때, `saved_result_view`는 저장 상세가 정상 렌더링될 때 기록한다. |
+
+아래는 `Analytics.Screen` 안에서 일반 요소를 관찰하는 예시다.
+
 ```tsx
 <Analytics.View
-  event="saved_result_view"
-  properties={{ result_type: 'comparison', channel_count: channelCount }}
+  event="comparison_metric_view"
+  properties={{ metric: 'impressions' }}
   viewKey={localRevision}
 >
   {(ref) => <article ref={ref}>{content}</article>}
 </Analytics.View>
 ```
+
+면적이 기준 미만이 되거나 탭이 숨겨지거나 DOM 대상이 교체되면 진행 중인 측정을 취소한다. 다시 조건을 충족할 때부터 500ms를 잰다. `viewKey`와 `useVisibleContent`의 콘텐츠 키는 중복 방지에만 사용하고 이벤트에 포함하지 않는다.
+
+면적 판정에는 `IntersectionObserver`가 알려 주는 교차 영역을 사용한다. 다른 요소에 가려졌는지, 투명한지는 확인하지 않는다. 관찰을 지원하지 않거나 면적이 0이면 노출 이벤트를 보내지 않는다.
 
 ## 헬스체크
 
@@ -176,7 +210,7 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 
 ### 홈과 추천 온보딩
 
-`home_feature_selected`는 홈의 추천·비교·시뮬레이션 진입 클릭을 기록한다. `feature`, `placement`, `service_name_prefilled`만 사용한다. 추천을 선택한 같은 탭에서는 30초 이내 첫 온보딩 진입에 `entry_point=home`을 붙인다. 저장소를 사용할 수 없거나 다른 경로로 진입하면 `direct`로 기록한다.
+`home_feature_selected`는 홈의 추천·비교·시뮬레이션 진입 클릭을 기록한다. 고유 속성은 `feature`, `placement`, `service_name_prefilled`다. `hero`, `folder`, `final_cta`는 `Analytics.Link`를 사용하고 추천 링크만 `markRecommendEntry()`를 호출한다. `finder`는 Enter와 버튼 제출을 모두 처리하는 폼에서 공백을 제외한 유효한 입력을 확인한 뒤 한 번 기록한다. 추천을 선택한 같은 탭에서는 30초 이내 첫 온보딩 진입에 `entry_point=home`을 붙인다. 저장소를 사용할 수 없거나 다른 경로로 진입하면 `direct`로 기록한다.
 
 `tutorial_begin`은 온보딩을 처음 표시할 때 기록한다. `onboarding_step_view`는 질문이 활성화된 시점이고, 스크롤에 따른 실제 픽셀 노출 여부를 뜻하지 않는다. 완료는 유효한 다음 동작에만 기록하며 수정 완료 시 값이 바뀐 경우 `onboarding_answer_update`를 추가한다. 사전 입력으로 건너뛴 서비스명 단계는 완료로 기록하지 않는다. 서비스 형태 변경에 따른 광고 목표 재선택도 수정으로 구분한다. 입력 원문과 파일명은 이벤트에 넣지 않는다.
 
@@ -188,7 +222,7 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - `recommendation_view`는 신규 추천 결과의 헤더가 500ms 이상 보였을 때 한 번 기록한다. 저장 추천 상세는 포함하지 않는다. 결과 목록 재조회로 중복 기록하지 않는다.
 - 비교 선택은 `recommendation_compare_add`, `recommendation_compare_remove`, `recommendation_compare_limit_reach`로 구분한다. `channel_id`는 API 채널 카탈로그 ID, `rank`는 목록의 1부터 시작하는 위치, `selected_count`는 동작 후 선택 수다. 저장 추천에서 열었으면 `entry_point=saved_result`다. 선택만으로 기존 `channel_comparison_started`는 보내지 않는다.
 - `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다.
-- 노출은 대상과 화면에서 확인 가능한 영역의 겹치는 면적이 절반 이상인 상태가 500ms 지속될 때다. 화면보다 긴 콘텐츠도 화면에 표시 가능한 영역을 기준으로 한다. 비활성 탭에서는 타이머를 중단한다.
+- 추천 헤더와 상세 패널은 `useVisibleContent`로 화면에 표시 가능한 면적을 기준으로 측정한다. 모달에서 첫 노출이 확인되면 상세 이벤트를 탭 이벤트보다 먼저 기록한다. 탭을 바꾸면 이전 패널의 퇴장 애니메이션 중에는 측정하지 않는다.
 
 ### 저장 결과 재열람 계측
 

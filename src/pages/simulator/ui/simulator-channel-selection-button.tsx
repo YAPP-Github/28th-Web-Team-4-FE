@@ -6,8 +6,7 @@ import type { SimulationResponse } from '@/shared/api/generated';
 
 import { SimulatorFilterPanel } from '@/features/simulator-filter';
 import { Flex } from '@/shared/ui/layout/flex';
-import { Button } from '@/shared/ui/button';
-import { trackClientEvent } from '@/shared/lib/analytics/track-client';
+import { Analytics } from '@/shared/lib/analytics/analytics';
 
 export function SimulatorChannelSelectionButton({
   selectedChannelIds,
@@ -25,20 +24,19 @@ export function SimulatorChannelSelectionButton({
   return (
     <>
       <Flex className="bottom-040 pointer-events-none fixed inset-x-0 z-20 justify-center">
-        <Button
+        <Analytics.Button
+          event="simulation_filter_open"
+          properties={{}}
           frame="button"
           tone="secondary"
           size="m"
           type="button"
-          onClick={() => {
-            trackClientEvent('simulation_filter_open', {});
-            setIsFilterOpen(true);
-          }}
+          onClick={() => setIsFilterOpen(true)}
           leftIcon={<SlidersHorizontal aria-hidden className="size-full" strokeWidth={2} />}
           className="bg-surface-highest px-024 shadow-drop-shadow-01 motion-safe:animate-simulator-channel-selection-enter [&>span>span]:gap-010 [&>span>span]:typo-subtitle-xxl pointer-events-auto h-11 rounded-[var(--radius-max)] backdrop-blur-[2px] motion-reduce:animate-none"
         >
           필터 조정하기
-        </Button>
+        </Analytics.Button>
       </Flex>
       <SimulatorFilterPanel
         key={selectedChannelIds.join(',')}
