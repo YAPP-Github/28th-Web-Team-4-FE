@@ -1,0 +1,82 @@
+[
+  {
+    "condition": "compare/normal/first",
+    "total": 60,
+    "success": 60,
+    "failures": 0,
+    "timeouts": 0,
+    "successRate": 1,
+    "failureRate": 0,
+    "apiCount": 60,
+    "duplicateApi": 0,
+    "duplicateRoutes": 0,
+    "feedback": {
+      "count": 60,
+      "p50": 629.7999999999302,
+      "p90": 674.6999999999534,
+      "p95": 727.0999999999767,
+      "max": 795.5
+    },
+    "route": {
+      "count": 60,
+      "p50": 625.300048828125,
+      "p90": 670.10009765625,
+      "p95": 722.699951171875,
+      "max": 791
+    },
+    "rendered": {
+      "count": 60,
+      "p50": 941.4000000000233,
+      "p90": 999.6000000000931,
+      "p95": 1039.5,
+      "max": 1127.1000000000931
+    },
+    "api": {
+      "count": 60,
+      "p50": 192.6930000000766,
+      "p90": 216.05300000010175,
+      "p95": 221.56500000005508,
+      "max": 243.6050000000023
+    }
+  },
+  {
+    "condition": "compare/normal/revisit",
+    "total": 60,
+    "success": 60,
+    "failures": 0,
+    "timeouts": 0,
+    "successRate": 1,
+    "failureRate": 0,
+    "apiCount": 0,
+    "duplicateApi": 0,
+    "duplicateRoutes": 0,
+    "feedback": {
+      "count": 60,
+      "p50": 255.5,
+      "p90": 265.80000000004657,
+      "p95": 272.19999999995343,
+      "max": 284.5
+    },
+    "route": {
+      "count": 60,
+      "p50": 191.800048828125,
+      "p90": 200.800048828125,
+      "p95": 205.800048828125,
+      "max": 220.300048828125
+    },
+    "rendered": {
+      "count": 60,
+      "p50": 255.5,
+      "p90": 265.80000000004657,
+      "p95": 272.19999999995343,
+      "max": 284.5
+    },
+    "api": {
+      "count": 0,
+      "p50": null,
+      "p90": null,
+      "p95": null,
+      "max": null
+    }
+  }
+]

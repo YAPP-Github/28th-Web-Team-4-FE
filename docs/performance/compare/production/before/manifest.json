@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "target": "production",
+  "stage": "before",
+  "smoke": false,
+  "startedAt": "2026-12-17T06:55:42.494Z",
+  "appSha": "b1d1bb6d4063dcb05a4f2b9a88f0dd58209ad911",
+  "dirty": false,
+  "runnerSha": "b1d1bb6d4063dcb05a4f2b9a88f0dd58209ad911",
+  "runnerHash": "b9d2b8ca611c884201de647e7ce2d8c280244263b60ff9d386960b8a8718b348",
+  "fixtureHash": null,
+  "lockHash": null,
+  "runId": "49996012851",
+  "runAttempt": "1",
+  "node": "v24.22.3",
+  "platform": "linux",
+  "os": "7.0.0-1020-azure",
+  "arch": "x64",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "viewport": [
+    1440,
+    960
+  ],
+  "workers": 1,
+  "retries": 0,
+  "throttling": null,
+  "finishedAt": "2026-12-17T06:59:20.463Z",
+  "chromium": "148.0.7778.96",
+  "releaseId": "b1d1bb6d4063dcb05a4f2b9a88f0dd58209ad911-49993481203-1",
+  "channelIds": [
+    "18928f0c-4943-4513-ba35-b475a6da4bd5",
+    "30cf74bb-5fb1-4199-af95-1573307cb522",
+    "71705f2e-fd48-4c32-8947-5aa9123ad7c3"
+  ]
+}

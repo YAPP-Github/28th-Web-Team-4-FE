@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "target": "lab",
+  "stage": "before",
+  "smoke": false,
+  "startedAt": "2026-12-17T04:53:49.457Z",
+  "appSha": "a13e230cc200b5b933bb10785e1f0c40420aabf4",
+  "dirty": false,
+  "runnerSha": "a13e230cc200b5b933bb10785e1f0c40420aabf4",
+  "runnerHash": "b9d2b8ca611c884201de647e7ce2d8c280244263b60ff9d386960b8a8718b348",
+  "fixtureHash": "420d46e2e56840fb1bf30233334b87153e18cb2fb71f82ed4aa9026861f26804",
+  "lockHash": "c68e3a120db0b6382e7b59ee3497b2a4ced4a2c7ca6a195d822d18240e2c742a",
+  "runId": "49979093264",
+  "runAttempt": "1",
+  "node": "v24.22.3",
+  "platform": "linux",
+  "os": "7.0.0-1018-aws",
+  "arch": "x64",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "viewport": [
+    1440,
+    960
+  ],
+  "workers": 1,
+  "retries": 0,
+  "throttling": {
+    "slow4g": {
+      "latency": 562.5,
+      "downloadThroughput": 180000,
+      "uploadThroughput": 84375
+    },
+    "cpu": 4,
+    "delayMs": {
+      "normal": 100,
+      "slow-4g": 500,
+      "stress": 2000
+    }
+  },
+  "finishedAt": "2026-12-17T05:16:28.200Z",
+  "chromium": "148.0.7778.96",
+  "channelIds": []
+}
