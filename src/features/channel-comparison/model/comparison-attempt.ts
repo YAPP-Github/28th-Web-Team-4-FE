@@ -132,6 +132,8 @@ export function recordComparisonRouteEntered(client: QueryClient, input: Channel
   }
   if (!attempt.routeEntered) {
     attempt.routeEntered = true;
+    // 같은 커밋 지점을 Lab과 배포본에서 모두 관측한다. 식별자는 기록하지 않는다.
+    performance.mark?.(`comparison:route:${VARIANT}`);
     captureComparisonEvent(client, createComparisonRouteEnteredEvent(attempt, ms));
   }
   return attempt.attemptId;

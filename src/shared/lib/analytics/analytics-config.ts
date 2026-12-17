@@ -30,6 +30,7 @@ export function getClientAnalyticsConfig(): ClientAnalyticsConfig {
   const environment = configuredEnvironment ?? 'development';
   const enabled =
     process.env.NODE_ENV === 'production' &&
+    process.env.NEXT_PUBLIC_COMPARISON_PERF !== 'true' &&
     (environment === 'production' || environment === 'staging');
 
   return {
