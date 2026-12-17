@@ -92,7 +92,7 @@ it('도메인 오류는 Query 작업명 대신 실패한 작업, 단계, 코드�
 });
 
 it('실제 SDK 전송 시 HTTP 실패와 응답 파싱 실패를 구분하고 원인 스택을 유지한다', async () => {
-  const envelopes: unknown[] = [];
+  const events: unknown[] = [];
   onTestFinished(async () => {
     await Sentry.close(2000);
   });
@@ -100,8 +100,12 @@ it('실제 SDK 전송 시 HTTP 실패와 응답 파싱 실패를 구분하고 �
     dsn: 'https://public@example.invalid/1',
     beforeSend: beforeSendError,
     transport: () => ({
-      send: (envelope: unknown) => {
-        envelopes.push(envelope);
+      send: (envelope: [unknown, [{ type: string }, unknown][]]) => {
+        for (const [header, payload] of envelope[1]) {
+          if (header.type === 'event') {
+            events.push(payload);
+          }
+        }
         return Promise.resolve({});
       },
       flush: () => Promise.resolve(true),
@@ -121,8 +125,15 @@ it('실제 SDK 전송 시 HTTP 실패와 응답 파싱 실패를 구분하고 �
   captureQueryError(invalid.error, 'query');
   Sentry.captureException(new Error('취소', { cause: new DOMException('cancel', 'AbortError') }));
   await Sentry.flush(2000);
-  const payload = JSON.stringify(envelopes);
-  expect(envelopes).toHaveLength(3);
+  const payload = JSON.stringify(events);
+  expect(events).toHaveLength(3);
+  expect(events).not.toContainEqual(
+    expect.objectContaining({
+      exception: expect.objectContaining({
+        values: expect.arrayContaining([expect.objectContaining({ value: '취소' })]),
+      }),
+    }),
+  );
   expect(payload).toContain('원본 업로드 오류');
   expect(payload).toContain('stacktrace');
   expect(payload).toContain('"api_endpoint":"/api/v1/channels/{id}"');
