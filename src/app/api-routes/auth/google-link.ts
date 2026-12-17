@@ -11,6 +11,7 @@ const googleLinkRequestSchema = z.object({
 export async function postGoogleLink(request: Request): Promise<Response> {
   return handleAuthSessionMutation({
     request,
+    operation: 'google-link',
     schema: googleLinkRequestSchema,
     execute: (body) => linkGoogle({ body }),
   });

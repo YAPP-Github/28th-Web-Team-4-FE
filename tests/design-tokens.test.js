@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+// 디자인 토큰 빌드 스크립트는 src alias 밖에 있다.
+/* oxlint-disable import/no-relative-parent-imports */
 import { buildSemanticTypographyUtilities } from '../design-tokens/lib/composite-typography.mjs';
 import { isTypographyPrimitiveToken } from '../design-tokens/lib/filters.mjs';
 import { formatTokenValue } from '../design-tokens/lib/utils.mjs';
+/* oxlint-enable import/no-relative-parent-imports */
 
 describe('design token typography hardening', () => {
   it('treats typography lineHeight tokens as primitives regardless of export type', () => {

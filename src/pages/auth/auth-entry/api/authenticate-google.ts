@@ -1,3 +1,4 @@
+import { AuthError } from '@/features/auth/session/model/auth-error';
 import { googleAuthResolutionSchema } from '@/pages/auth/auth-entry/model/auth-entry-schema';
 import { parseJsonResponse } from '@/shared/api/response';
 
@@ -17,7 +18,7 @@ export async function authenticateGoogle(idToken: string): Promise<GoogleAuthRes
   const result = googleAuthResolutionSchema.safeParse(body);
 
   if (!result.success) {
-    throw new Error('Google 인증 응답 형식이 올바르지 않습니다.');
+    throw new AuthError('INVALID_GOOGLE_RESPONSE', result.error, response.status);
   }
 
   if (result.data.status === 'SIGNUP_REQUIRED') {

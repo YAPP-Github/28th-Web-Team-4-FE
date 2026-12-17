@@ -26,7 +26,7 @@ export async function postWithdraw(request: Request): Promise<Response> {
 
     if ('error' in refreshed) {
       await clearAuthSession();
-      return upstreamErrorResponse(refreshed.error, refreshed.response?.status);
+      return upstreamErrorResponse(refreshed.error, refreshed.response?.status, 'withdraw');
     }
 
     activeSession = refreshed.session;
@@ -38,7 +38,7 @@ export async function postWithdraw(request: Request): Promise<Response> {
   try {
     result = await withdraw({ auth: activeSession.accessToken });
   } catch (error) {
-    return upstreamErrorResponse(error);
+    return upstreamErrorResponse(error, undefined, 'withdraw');
   }
 
   if (result.error !== undefined && result.response?.status === 401 && !didRefresh) {
@@ -46,22 +46,22 @@ export async function postWithdraw(request: Request): Promise<Response> {
 
     if ('error' in refreshed) {
       await clearAuthSession();
-      return upstreamErrorResponse(refreshed.error, refreshed.response?.status);
+      return upstreamErrorResponse(refreshed.error, refreshed.response?.status, 'withdraw');
     }
 
     try {
       result = await withdraw({ auth: refreshed.session.accessToken });
     } catch (error) {
-      return upstreamErrorResponse(error);
+      return upstreamErrorResponse(error, undefined, 'withdraw');
     }
   }
 
   if (result.error !== undefined) {
-    return upstreamErrorResponse(result.error, result.response?.status);
+    return upstreamErrorResponse(result.error, result.response?.status, 'withdraw');
   }
 
   if (!result.data) {
-    return upstreamErrorResponse(null);
+    return upstreamErrorResponse(null, undefined, 'withdraw');
   }
 
   await clearAuthSession();

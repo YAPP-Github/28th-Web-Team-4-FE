@@ -123,6 +123,13 @@ describe('auth BFF upstream errors', () => {
     expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 
+  it('reports the named auth operation for upstream failures', () => {
+    upstreamErrorResponse(new Error('failed'), 503, 'google-auth');
+    expect(captureExceptionMock).toHaveBeenCalledWith(expect.any(Error), {
+      tags: { feature: 'auth-bff', 'http.status_code': 503, operation: 'google-auth' },
+    });
+  });
+
   it('reports unexpected upstream server errors', () => {
     const error = new Error('upstream unavailable');
 
