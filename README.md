@@ -230,13 +230,14 @@ mise exec -- node --run <script>
 
 ## 문서
 
-| 문서                                     | 내용                                           |
-| ---------------------------------------- | ---------------------------------------------- |
-| [아키텍처](./docs/architecture.md)       | FSD 레이어, 의존성, 네이밍 규칙                |
-| [인증](./docs/auth.md)                   | BFF, 세션 쿠키, 인증 환경 변수                 |
-| [회원가입 흐름](./docs/signup-flow.md)   | 이메일 및 Google 회원가입 흐름과 상태 관리     |
-| [광고 온보딩](./docs/ad-onboarding.md)   | 추천 조건 입력 단계와 상태 정책                |
-| [제품 분석](./docs/analytics.md)         | PostHog와 GA 이벤트 및 개인정보 정책           |
-| [디자인 토큰](./design-tokens/README.md) | Tokens Studio에서 Tailwind CSS까지의 변환 과정 |
+| 문서                                                   | 내용                                           |
+| ------------------------------------------------------ | ---------------------------------------------- |
+| [아키텍처](./docs/architecture.md)                     | FSD 레이어, 의존성, 네이밍 규칙                |
+| [인증](./docs/auth.md)                                 | BFF, 세션 쿠키, 인증 환경 변수                 |
+| [회원가입 흐름](./docs/signup-flow.md)                 | 이메일 및 Google 회원가입 흐름과 상태 관리     |
+| [광고 온보딩](./docs/ad-onboarding.md)                 | 추천 조건 입력 단계와 상태 정책                |
+| [제품 분석](./docs/analytics.md)                       | PostHog와 GA 이벤트 및 개인정보 정책           |
+| [비교 성능 측정](./docs/performance/compare/README.md) | Lab·운영 실행과 기준값 검증                    |
+| [디자인 토큰](./design-tokens/README.md)               | Tokens Studio에서 Tailwind CSS까지의 변환 과정 |
 
 ![채소ZIP 서비스 QR 코드와 YAPP 28기 Web Team 4 구성원](./.github/assets/readme/06-team.png)
