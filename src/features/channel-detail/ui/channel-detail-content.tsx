@@ -272,32 +272,34 @@ function TrackedDetailPanel({
   const client = useQueryClient();
   // 탭 전환 중 AnimatePresence가 남겨 둔 이전 패널은 관찰하지 않는다.
   const isPresent = useIsPresent();
-  const observationKey = isPresent ? tab : 'exiting';
-  const ref = useVisibleContent(() => {
-    if (!detailViewed.current && analytics.rank > 0) {
-      detailViewed.current = true;
+  const ref = useVisibleContent(
+    () => {
+      if (!detailViewed.current && analytics.rank > 0) {
+        detailViewed.current = true;
+        captureAnalyticsEvent(client, {
+          name: 'channel_detail_view',
+          properties: {
+            channel_id: channel.id,
+            rank: analytics.rank,
+            entry_point: analytics.entryPoint,
+            is_logged_in: analytics.isLoggedIn,
+          },
+        });
+      }
       captureAnalyticsEvent(client, {
-        name: 'channel_detail_view',
+        name: 'channel_detail_tab_view',
         properties: {
           channel_id: channel.id,
-          rank: analytics.rank,
+          tab_name: tab,
           entry_point: analytics.entryPoint,
           is_logged_in: analytics.isLoggedIn,
         },
       });
-    }
-    captureAnalyticsEvent(client, {
-      name: 'channel_detail_tab_view',
-      properties: {
-        channel_id: channel.id,
-        tab_name: tab,
-        entry_point: analytics.entryPoint,
-        is_logged_in: analytics.isLoggedIn,
-      },
-    });
-  }, observationKey);
+    },
+    isPresent ? tab : null,
+  );
   return (
-    <div ref={isPresent ? ref : undefined}>
+    <div ref={ref}>
       <ChannelDetailTabPanel tab={tab} channel={channel} />
     </div>
   );

@@ -6,7 +6,7 @@ import type { AnalyticsEventKey, AnalyticsScopeProperties } from './events';
 type VisibilityOptions = {
   basis: 'target' | 'viewport';
   onVisible: () => void;
-  viewKey?: string | number;
+  viewKey?: string | number | null;
   screen?: AnalyticsScopeProperties['screen'];
   event?: AnalyticsEventKey;
 };
@@ -43,7 +43,12 @@ export function useVisibilityObserver({
   }, [screen, event, viewKey]);
 
   useEffect(() => {
-    if (!target || sent.current || typeof IntersectionObserver === 'undefined') {
+    if (
+      viewKey === null ||
+      !target ||
+      sent.current ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
       return;
     }
 

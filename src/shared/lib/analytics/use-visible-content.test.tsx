@@ -52,7 +52,7 @@ function setup() {
   }
   vi.stubGlobal('IntersectionObserver', TestObserver);
   const report = vi.fn<() => void>();
-  function Content({ revision, node }: { revision: number; node: number }) {
+  function Content({ revision, node }: { revision: number | null; node: number }) {
     const ref = useVisibleContent(report, revision);
     return (
       <div key={node} ref={ref}>
@@ -60,7 +60,7 @@ function setup() {
       </div>
     );
   }
-  const content = (revision: number, node = 1) => (
+  const content = (revision: number | null, node = 1) => (
     <StrictMode>
       <Content revision={revision} node={node} />
     </StrictMode>
@@ -192,6 +192,27 @@ it('대상 교체 시 측정을 취소하고 같은 키로 전송한 뒤에는 �
   expect(report).toHaveBeenCalledTimes(2);
   expect(current().disconnect).toHaveBeenCalled();
   expect(disconnectResize).toHaveBeenCalled();
+});
+
+it('DOM이 남아 있어도 키가 null이면 측정을 취소하고 재진입 시 다시 측정한다', () => {
+  const { current, report, content, rerender } = setup();
+  current().emit(500);
+  advance(300);
+  const exitingObserver = current();
+
+  rerender(content(null));
+  expect(exitingObserver.disconnect).toHaveBeenCalled();
+  expect(current()).toBe(exitingObserver);
+  exitingObserver.emit(500);
+  advance(500);
+  expect(report).not.toHaveBeenCalled();
+
+  rerender(content(1));
+  current().emit(500);
+  advance(499);
+  expect(report).not.toHaveBeenCalled();
+  advance(1);
+  expect(report).toHaveBeenCalledOnce();
 });
 
 it('IntersectionObserver 미지원 환경에서는 렌더만으로 노출을 추정하지 않는다', () => {
