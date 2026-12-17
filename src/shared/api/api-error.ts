@@ -1,7 +1,5 @@
-/** HTTP 실패를 표현하고 원인 체인에서 API 오류 정보를 조회한다. */
+/** HTTP 실패를 표현하고 직접 전달된 오류에서 API 정보를 조회한다. */
 import { z } from 'zod';
-
-import type { ApiDiagnostic } from '@/shared/lib/error-diagnostics';
 
 const apiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
@@ -31,32 +29,12 @@ export class ApiError extends Error {
   }
 }
 
-/** 가장 바깥 예외부터 순환 없이 탐색한다. 서버 응답 본문의 cause는 따라가지 않는다. */
-function findInErrorCause<T>(
-  input: unknown,
-  read: (value: object) => T | undefined,
-): T | undefined {
-  let current = input;
-  const seen = new Set<object>();
-  while (typeof current === 'object' && current !== null && !seen.has(current)) {
-    seen.add(current);
-    const result = read(current);
-    if (result !== undefined) {
-      return result;
-    }
-    current = current instanceof Error ? current.cause : undefined;
-  }
-  return undefined;
-}
-
 function getApiErrorDetail(error: unknown) {
-  return findInErrorCause(error, (source) => {
-    const result = apiErrorSchema.safeParse(source);
-    return result.success ? result.data.error : undefined;
-  });
+  const result = apiErrorSchema.safeParse(error);
+  return result.success ? result.data.error : undefined;
 }
 
-/** 기존 서버 응답 객체와 래핑된 HTTP 오류에서 업무 코드를 찾는다. */
+/** 서버 응답 객체 또는 직접 전달된 API 오류에서 업무 코드를 찾는다. */
 export function getApiErrorCode(error: unknown): string | undefined {
   return getApiErrorDetail(error)?.code;
 }
@@ -66,39 +44,39 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return getApiErrorDetail(error)?.message ?? fallback;
 }
 
-/** 원본 오류의 수명 동안 응답 상태만 연결한다. 네트워크 실패에는 상태가 없다. */
-const apiErrors = new WeakMap<object, Pick<ApiDiagnostic, 'status'>>();
+/** 생성 SDK의 url은 경로 변수와 쿼리를 적용하기 전의 템플릿이다. */
+type ApiErrorInfo = { status?: number; method?: string; endpoint?: string };
+const apiErrors = new WeakMap<object, ApiErrorInfo>();
 
-/** SDK와 직접 fetch의 예외를 표시한다. 성공 응답 처리 실패와 네트워크 오류의 객체는 유지한다. */
-export function markApiClientError(error: unknown, response?: Response): unknown {
-  if (response && !response.ok && !(error instanceof Error)) {
-    return new ApiError(response, error);
+/** HTTP 실패만 ApiError로 변환한다. 파싱·네트워크 오류는 원래 스택을 유지한다. */
+export function markApiClientError(
+  error: unknown,
+  response?: Response,
+  options?: { method?: string; url: string },
+): unknown {
+  const failure =
+    response && !response.ok && !(error instanceof Error) ? new ApiError(response, error) : error;
+  if (typeof failure === 'object' && failure !== null) {
+    apiErrors.set(failure, {
+      status: response?.status,
+      method: options?.method,
+      endpoint: options?.url,
+    });
   }
-  if (typeof error === 'object' && error !== null) {
-    apiErrors.set(error, { status: response?.status });
-  }
-  return error;
+  return failure;
+}
+
+export function getApiErrorInfo(error: unknown): ApiErrorInfo | undefined {
+  return typeof error === 'object' && error !== null ? apiErrors.get(error) : undefined;
 }
 
 /** 직접 전달된 상태와 SDK가 원인에 연결한 실제 응답 상태를 조회한다. */
 export function getErrorStatus(error: unknown): number | undefined {
-  return findInErrorCause(error, (source) => {
-    const status = apiErrors.get(source)?.status;
-    if (status !== undefined) {
-      return status;
-    }
-    if ('status' in source && typeof source.status === 'number') {
-      return source.status;
-    }
+  if (typeof error !== 'object' || error === null) {
     return undefined;
-  });
-}
-
-/** 상태 없는 SDK 실패도 렌더링 경계에서 중복 보고하지 않도록 구별한다. */
-export function isApiClientError(error: unknown): boolean {
+  }
   return (
-    findInErrorCause(error, (source) =>
-      apiErrors.has(source) || source instanceof ApiError ? true : undefined,
-    ) ?? false
+    apiErrors.get(error)?.status ??
+    ('status' in error && typeof error.status === 'number' ? error.status : undefined)
   );
 }

@@ -84,7 +84,7 @@ it('성공 응답의 JSON 파싱 실패는 원래 SyntaxError와 실제 상태�
   const direct = await parseJsonResponse(await fetch(url)).catch((cause: unknown) => cause);
   for (const cause of [error, thrown, direct]) {
     expect(cause).toBeInstanceOf(SyntaxError);
-    expect(getErrorStatus(new Error('wrapped', { cause }))).toBe(200);
+    expect(getErrorStatus(cause)).toBe(200);
   }
 });
 

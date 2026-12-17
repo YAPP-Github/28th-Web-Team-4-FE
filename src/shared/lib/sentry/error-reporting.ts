@@ -1,46 +1,57 @@
 /** API 오류와 렌더링 오류를 각 보고 경계에서 처리한다. */
 import * as Sentry from '@sentry/nextjs';
 
-import { getErrorStatus, isApiClientError } from '@/shared/api/api-error';
+import { getApiErrorInfo, getErrorStatus } from '@/shared/api/api-error';
+import { getErrorKind } from './policy';
 
 export { getErrorStatus };
 
 type ErrorReportTags = Record<string, boolean | number | string>;
+const reported = new WeakSet<object>();
 
-function toReportableException(error: unknown): Error {
-  if (error instanceof Error) {
-    return error;
+function send(error: unknown, tags: ErrorReportTags): void {
+  const exception = error instanceof Error ? error : new Error('Unexpected non-Error exception.');
+  try {
+    Sentry.captureException(exception, { tags });
+  } catch {
+    // 관측 오류가 사용자 작업을 중단하지 않도록 한다.
   }
-
-  return new Error('Unexpected non-Error exception.');
 }
 
+/** 작업 실패 한 건이 직접 보고, Query, 렌더링 경계를 거쳐도 한 번만 보낸다. */
 export function captureException(error: unknown, tags: ErrorReportTags): void {
-  Sentry.captureException(toReportableException(error), { tags });
+  if (typeof error === 'object' && error !== null) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    if (reported.has(error) || (cause instanceof Error && reported.has(cause))) {
+      return;
+    }
+    reported.add(error);
+    if (cause instanceof Error) {
+      reported.add(cause);
+    }
+  }
+  send(error, tags);
 }
 
 export function captureQueryError(error: unknown, operation: 'mutation' | 'query'): void {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || !getErrorKind(error)) {
     return;
   }
-
   const status = getErrorStatus(error);
-
-  if (status === undefined || status < 500) {
-    return;
-  }
-
   captureException(error, {
     feature: 'api-client',
-    'http.status_code': status,
+    ...(status === undefined ? {} : { 'http.status_code': status }),
     operation,
   });
 }
 
 export function captureBoundaryError(error: unknown, tags: ErrorReportTags): void {
-  if (isApiClientError(error) || getErrorStatus(error) !== undefined) {
+  if (
+    (typeof error === 'object' && error !== null && reported.has(error)) ||
+    getApiErrorInfo(error) ||
+    getErrorStatus(error) !== undefined
+  ) {
     return;
   }
-
-  captureException(error, tags);
+  send(error, tags);
 }

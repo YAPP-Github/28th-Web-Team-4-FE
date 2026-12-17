@@ -1,8 +1,9 @@
 import * as Sentry from '@sentry/nextjs';
+import { z } from 'zod';
 
 import { markApiClientError } from '@/shared/api/api-error';
 
-import { captureBoundaryError, captureQueryError } from './error-reporting';
+import { captureBoundaryError, captureException, captureQueryError } from './error-reporting';
 
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn<typeof Sentry.captureException>(),
@@ -11,6 +12,29 @@ vi.mock('@sentry/nextjs', () => ({
 const captureExceptionMock = vi.mocked(Sentry.captureException);
 
 describe('Sentry error reporting', () => {
+  it('직접 보고한 작업 오류가 나중에 Query와 경계로 전달돼도 중복 보고하지 않는다', async () => {
+    const error = Object.assign(new Error('upload failed'), { status: 503 });
+    captureException(error, { feature: 'recommend-onboarding' });
+    await Promise.resolve();
+    captureQueryError(error, 'mutation');
+    captureBoundaryError(error, { feature: 'recommend-onboarding' });
+    expect(captureExceptionMock).toHaveBeenCalledOnce();
+  });
+  it('reports a response validation error once across repeated reporting paths', () => {
+    const error = z.string().safeParse(123).error;
+    captureQueryError(error, 'mutation');
+    captureQueryError(error, 'mutation');
+    captureBoundaryError(error, { feature: 'test' });
+    expect(captureExceptionMock).toHaveBeenCalledOnce();
+    expect(captureExceptionMock).toHaveBeenCalledWith(error, expect.anything());
+  });
+
+  it('does not report two wrappers of the same cause twice during one operation', () => {
+    const cause = new Error('upstream failed');
+    captureException(new Error('first', { cause }), { feature: 'test' });
+    captureException(new Error('second', { cause }), { feature: 'test' });
+    expect(captureExceptionMock).toHaveBeenCalledOnce();
+  });
   it('reports an API 5xx once after the query reaches its final error state', () => {
     const error = markApiClientError(
       { message: 'upstream unavailable' },
@@ -50,7 +74,7 @@ describe('Sentry error reporting', () => {
     expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 
-  it('does not report a successful response parsing failure', () => {
+  it('reports a successful response parsing failure', () => {
     const error = markApiClientError(
       new SyntaxError('invalid JSON'),
       new Response(null, { status: 200 }),
@@ -58,7 +82,18 @@ describe('Sentry error reporting', () => {
 
     captureQueryError(error, 'query');
 
-    expect(captureExceptionMock).not.toHaveBeenCalled();
+    expect(captureExceptionMock).toHaveBeenCalledOnce();
+  });
+
+  it('응답 검증 오류는 보고하고 요청 검증 오류는 보고하지 않는다', () => {
+    const requestError = z.string().safeParse(123).error;
+    const responseError = z.string().safeParse(456).error;
+    markApiClientError(requestError);
+    markApiClientError(responseError, new Response(null, { status: 200 }));
+    captureQueryError(requestError, 'mutation');
+    captureQueryError(responseError, 'query');
+    expect(captureExceptionMock).toHaveBeenCalledOnce();
+    expect(captureExceptionMock).toHaveBeenCalledWith(responseError, expect.anything());
   });
 
   it('does not report a client network failure', () => {

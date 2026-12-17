@@ -81,6 +81,14 @@ describe('instrumentation-client', () => {
     expect(registerApiErrorInterceptorMock).toHaveBeenCalledOnce();
   });
 
+  it('Sentry 수집 설정은 기본값을 사용하고 오류 보고 정책을 등록한다', async () => {
+    await import('./instrumentation-client');
+    const options = sentryInitMock.mock.calls[0]?.[0];
+    expect(options).not.toHaveProperty('dataCollection');
+    expect(options).not.toHaveProperty('sendDefaultPii');
+    expect(options).toHaveProperty('beforeSend', expect.any(Function));
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });

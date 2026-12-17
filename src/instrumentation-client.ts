@@ -4,6 +4,7 @@ import posthog from 'posthog-js';
 import * as Sentry from '@sentry/nextjs';
 
 import { setPostHogReady } from '@/shared/lib/analytics/posthog-ready';
+import { beforeSendError } from '@/shared/lib/sentry/policy';
 import { isProduction } from '@/lib/is-production';
 import { getClientAnalyticsConfig } from '@/shared/lib/analytics/analytics-config';
 import { registerApiErrorInterceptor } from '@/shared/api/api-error-interceptor';
@@ -43,14 +44,9 @@ Sentry.init({
   replaysOnErrorSampleRate: 1.0,
   replaysSessionSampleRate: 0.1,
   attachStacktrace: true,
-  dataCollection: {},
+  beforeSend: beforeSendError,
   // Add optional integrations for additional features
-  integrations: [
-    Sentry.consoleLoggingIntegration({
-      levels: ['log', 'warn', 'error'],
-    }),
-    Sentry.browserTracingIntegration(),
-  ],
+  integrations: [Sentry.browserTracingIntegration()],
 });
 
 if (isProduction) {
