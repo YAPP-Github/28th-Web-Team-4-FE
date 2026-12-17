@@ -11,6 +11,7 @@ import { registerApiErrorInterceptor } from '@/shared/api/api-error-interceptor'
 
 registerApiErrorInterceptor();
 
+const sentryEnabled = isProduction && process.env.NEXT_PUBLIC_COMPARISON_PERF !== 'true';
 const analyticsConfig = getClientAnalyticsConfig();
 const posthogProjectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
@@ -37,7 +38,7 @@ if (analyticsConfig.enabled && posthogProjectToken) {
 
 Sentry.init({
   dsn: 'https://396366f523bc72a71dc4e6270037f332@o4511552841711616.ingest.us.sentry.io/4511562876911616',
-  enabled: isProduction,
+  enabled: sentryEnabled,
   tracesSampleRate: 0.1,
   // Enable logs to be sent to Sentry
   enableLogs: true,
@@ -49,7 +50,7 @@ Sentry.init({
   integrations: [Sentry.browserTracingIntegration()],
 });
 
-if (isProduction) {
+if (sentryEnabled) {
   void import('@sentry/nextjs').then((lazyLoadedSentry) => {
     Sentry.addIntegration(lazyLoadedSentry.replayIntegration());
   });

@@ -120,6 +120,16 @@ vi.mock('motion/react', async (importOriginal) => {
 });
 
 const capture = vi.fn<AnalyticsCapture>();
+const onboardingAnswer = {
+  serviceName: '채소집',
+  category: 'SHOPPING_COMMERCE',
+  serviceType: 'APP_AND_WEB',
+  ageRangeList: ['TWENTIES'],
+  adGoal: 'PURCHASE_CONVERSION',
+  budget: { minAmount: 500000, maxAmount: 5000000 },
+  campaignPeriod: 'ONE_MONTH',
+  adExperience: { type: 'FIRST_TIME' },
+} as const satisfies RecommendOnboardingAnswer;
 const initialStore = useRecommendOnboardingStore.getState();
 const RECOMMENDATION_ONBOARDING_ID = 'onboarding-87';
 const apiRecommendation = {
@@ -590,59 +600,104 @@ describe('RecommendResultPage', () => {
     saveResponseGate.resolve(undefined);
 
     expect(await screen.findByRole('button', { name: '저장 완료' })).toBeDisabled();
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'recommendation', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'recommendation' }],
+      ['recommendation_result_saved', { onboarding_migrated: false }],
+    ]);
   });
 
-  it('shows a warning toast when saving recommendation results fails', async () => {
-    const user = userEvent.setup();
+  it.each(['ONB-007', 'ERR'])(
+    '%s 복구 대상이 아니면 실패를 한 번 기록하고 경고를 표시한다',
+    async (code) => {
+      const user = userEvent.setup();
+      if (code !== 'ONB-007') {
+        useRecommendOnboardingStore.setState({ answer: onboardingAnswer });
+      }
 
-    server.use(
-      http.post(/\/api\/v1\/recommendations$/, () => {
-        return HttpResponse.json(
-          {
-            success: false,
-            error: {
-              code: 'ONB-007',
-              message: '저장할 추천 결과를 찾을 수 없어요.',
+      server.use(
+        http.post(/\/api\/v1\/recommendations$/, () => {
+          return HttpResponse.json(
+            {
+              success: false,
+              error: {
+                code,
+                message: '저장할 추천 결과를 찾을 수 없어요.',
+              },
             },
-          },
-          { status: 404 },
-        );
-      }),
-    );
+            { status: 404 },
+          );
+        }),
+      );
 
-    renderRecommendResultWithRecommendations();
+      renderRecommendResultWithRecommendations();
 
-    await user.click(await screen.findByRole('button', { name: '결과 저장하기' }));
+      await user.click(await screen.findByRole('button', { name: '결과 저장하기' }));
 
-    await waitFor(() => {
-      expect(showWarningToastMock).toHaveBeenCalledWith('저장할 추천 결과를 찾을 수 없어요.', {
-        id: 'recommend-result-save-error',
+      await waitFor(() => {
+        expect(showWarningToastMock).toHaveBeenCalledWith('저장할 추천 결과를 찾을 수 없어요.', {
+          id: 'recommend-result-save-error',
+        });
       });
-    });
-    expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
-    expect(trackMock.mock.calls.filter(([name]) => name === 'result_save_attempted')).toHaveLength(
-      1,
-    );
-    expect(trackMock.mock.calls.filter(([name]) => name === 'result_save_submitted')).toHaveLength(
-      1,
-    );
-    expect(
-      trackMock.mock.calls.filter(([name]) => name === 'recommendation_save_fail'),
-    ).toHaveLength(1);
-  });
+      expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
+      expect(trackMock.mock.calls).toEqual([
+        ['result_save_attempted', { result_type: 'recommendation', is_logged_in: true }],
+        ['result_save_submitted', { result_type: 'recommendation' }],
+        ['recommendation_save_fail', { channel_count: 1, error_code: 'unknown' }],
+      ]);
+    },
+  );
+
+  it.each(['이관', '재저장'])(
+    'ONB-007 복구 중 %s 실패는 최종 실패 한 건으로 기록한다',
+    async (stage) => {
+      const user = userEvent.setup();
+      let saves = 0;
+      const failure = () =>
+        HttpResponse.json(
+          { success: false, error: { code: 'ERR', message: 'private@example.com' } },
+          { status: 500 },
+        );
+      useRecommendOnboardingStore.setState({ answer: onboardingAnswer });
+      server.use(
+        http.post(/\/api\/v1\/recommendations$/, () => {
+          saves += 1;
+          if (saves === 1) {
+            return HttpResponse.json(
+              { success: false, error: { code: 'ONB-007', message: '온보딩 정보가 없습니다.' } },
+              { status: 404 },
+            );
+          }
+          return failure();
+        }),
+        http.post(/\/api\/v1\/onboarding$/, () =>
+          stage === '이관'
+            ? failure()
+            : HttpResponse.json({
+                success: true,
+                data: {
+                  onboardingId: 'onboarding-authenticated',
+                  createdAt: '2026-08-22T00:00:00Z',
+                },
+              }),
+        ),
+      );
+
+      renderRecommendResultWithRecommendations();
+      await user.click(await screen.findByRole('button', { name: '결과 저장하기' }));
+
+      await waitFor(() => expect(showWarningToastMock).toHaveBeenCalledOnce());
+      expect(saves).toBe(stage === '이관' ? 1 : 2);
+      expect(trackMock.mock.calls).toEqual([
+        ['result_save_attempted', { result_type: 'recommendation', is_logged_in: true }],
+        ['result_save_submitted', { result_type: 'recommendation' }],
+        ['recommendation_save_fail', { channel_count: 1, error_code: 'unknown' }],
+      ]);
+    },
+  );
 
   it('re-submits a guest onboarding under the logged-in account before retrying the save', async () => {
     const user = userEvent.setup();
-    const onboardingAnswer = {
-      serviceName: '채소집',
-      category: 'SHOPPING_COMMERCE',
-      serviceType: 'APP_AND_WEB',
-      ageRangeList: ['TWENTIES'],
-      adGoal: 'PURCHASE_CONVERSION',
-      budget: { minAmount: 500000, maxAmount: 5000000 },
-      campaignPeriod: 'ONE_MONTH',
-      adExperience: { type: 'FIRST_TIME' },
-    } as const satisfies RecommendOnboardingAnswer;
     let saveRequestCount = 0;
     let onboardingRequestBody: unknown;
     let saveRequestBodies: unknown[] = [];
@@ -714,30 +769,15 @@ describe('RecommendResultPage', () => {
       { onboardingId: RECOMMENDATION_ONBOARDING_ID, serviceName: '채소집' },
       { onboardingId: 'onboarding-authenticated', serviceName: '채소집' },
     ]);
-    expect(screen.getByRole('button', { name: '저장 완료' })).toBeDisabled();
-    expect(trackMock.mock.calls.filter(([name]) => name === 'result_save_submitted')).toHaveLength(
-      1,
-    );
-    expect(
-      trackMock.mock.calls.filter(([name]) => name === 'recommendation_save_fail'),
-    ).toHaveLength(0);
-    expect(trackMock).toHaveBeenCalledWith('recommendation_result_saved', {
-      onboarding_migrated: true,
-    });
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'recommendation', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'recommendation' }],
+      ['recommendation_result_saved', { onboarding_migrated: true }],
+    ]);
   });
 
   it('uses the migrated onboarding id for details and comparison without refetching recommendations', async () => {
     const user = userEvent.setup();
-    const onboardingAnswer = {
-      serviceName: '채소집',
-      category: 'SHOPPING_COMMERCE',
-      serviceType: 'APP_AND_WEB',
-      ageRangeList: ['TWENTIES'],
-      adGoal: 'PURCHASE_CONVERSION',
-      budget: { minAmount: 500000, maxAmount: 5000000 },
-      campaignPeriod: 'ONE_MONTH',
-      adExperience: { type: 'FIRST_TIME' },
-    } as const satisfies RecommendOnboardingAnswer;
     let saveRequestCount = 0;
     let recommendationRequestCount = 0;
     let detailRequestUrl: URL | undefined;

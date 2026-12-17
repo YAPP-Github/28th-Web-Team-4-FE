@@ -59,6 +59,49 @@ it('중첩 영역의 위치와 로그인 상태를 상속하고 원래 클릭 �
   expect(handler.mock.invocationCallOrder[0]).toBeLessThan(capture.mock.invocationCallOrder[0]);
 });
 
+it('미확정 맥락은 생략하고 필수 맥락이 없는 이벤트는 전송하지 않는다', () => {
+  const client = new QueryClient();
+  const capture = vi.fn<AnalyticsCapture>();
+  configureAnalyticsCapture(client, capture);
+  function Actions() {
+    const track = useAnalytics();
+    return (
+      <Analytics.Link
+        event="home_feature_selected"
+        properties={{ feature: 'comparison', placement: 'folder', service_name_prefilled: false }}
+        href="/compare"
+        onClick={() => {
+          track('channel_detail_view', { channel_id: 'sample', rank: 1 });
+          track('result_save_attempted', { result_type: 'comparison' });
+        }}
+      >
+        이동
+      </Analytics.Link>
+    );
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <Analytics.Screen name="home">
+        <Analytics.Scope section="content">
+          <Actions />
+        </Analytics.Scope>
+      </Analytics.Screen>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('link'));
+  expect(capture).toHaveBeenCalledOnce();
+  expect(capture.mock.calls[0][0]).toStrictEqual({
+    name: 'home_feature_selected',
+    properties: {
+      screen: 'home',
+      section: 'content',
+      feature: 'comparison',
+      placement: 'folder',
+      service_name_prefilled: false,
+    },
+  });
+});
+
 it('성공 콜백은 useAnalytics로 같은 수집기에 전달한다', () => {
   const { wrap, capture } = setup();
   function Save() {
@@ -97,7 +140,15 @@ function setupView() {
       constructor(callback: IntersectionObserverCallback) {
         emit = (ratio) =>
           callback(
-            [{ isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry],
+            [
+              {
+                isIntersecting: ratio > 0,
+                intersectionRatio: ratio,
+                boundingClientRect: { width: 800, height: 3000 },
+                intersectionRect: { width: 800, height: ratio * 3000 },
+                rootBounds: { width: 1000, height: 1000 },
+              } as IntersectionObserverEntry,
+            ],
             this as unknown as IntersectionObserver,
           );
       }
@@ -168,7 +219,7 @@ it('50% 이상 연속 500ms 노출된 경우 최신 속성으로 한 번만 전�
 it('비활성 탭에서 측정을 끊고 복귀 시 다시 관찰하며 언마운트 시 타이머를 정리한다', () => {
   const { capture, emit, advance, visible, unmount, disconnect, rerender, view } = setupView();
   emit(1);
-  advance(400);
+  advance(300);
   visible('hidden');
   advance(800);
   visible('visible');

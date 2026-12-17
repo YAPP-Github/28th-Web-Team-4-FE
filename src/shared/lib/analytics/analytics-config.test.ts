@@ -9,6 +9,13 @@ afterEach(() => {
 });
 
 describe('getClientAnalyticsConfig', () => {
+  it('비교 성능 측정 빌드에서는 환경 설정과 관계없이 전송을 차단한다', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_ANALYTICS_ENVIRONMENT', 'production');
+    vi.stubEnv('NEXT_PUBLIC_COMPARISON_PERF', 'true');
+    expect(getClientAnalyticsConfig().enabled).toBe(false);
+  });
+
   it('production build의 명시적인 운영 환경에서 전송을 활성화한다', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_ANALYTICS_ENVIRONMENT', 'production');

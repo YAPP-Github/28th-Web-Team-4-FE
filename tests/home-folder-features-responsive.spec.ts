@@ -16,18 +16,24 @@ const FEATURE_STATES = [
   {
     progress: 0.08,
     category: 'Recommendation',
+    label: '채널 추천받기',
+    href: '/recommend',
     title: '내게 맞는 광고 채널을 추천받아요',
     imageAlt: '채소집 채널 추천 기능 소개',
   },
   {
     progress: 0.28,
     category: 'Comparison',
+    label: '채널 비교하기',
+    href: '/compare',
     title: '여러 광고 채널을 한눈에 비교해요',
     imageAlt: '채소집 채널 비교 기능 소개',
   },
   {
     progress: 0.48,
     category: 'Simulator',
+    label: '예산 시뮬레이션 하기',
+    href: '/simulator',
     title: '예산에 따른 광고 성과를 미리 시뮬레이션해요',
     imageAlt: '채소집 예산 시뮬레이션 기능 소개',
   },
@@ -74,16 +80,12 @@ for (const viewport of VIEWPORTS) {
     await mockGuestSession(page);
     await page.goto(APP_URL);
 
-    const section = page.locator('section[aria-label="채소집 기능 및 서비스 과정 소개"]');
-    const sectionHeading = page.getByRole('heading', {
-      name: '광고 고민을 덜어주는 채소집의 핵심 기능을 만나보세요',
-    });
+    const section = page.getByRole('region', { name: '채소집 기능 및 서비스 과정 소개' });
     const pageHeader = page.getByRole('banner');
     const recommendationCard = page.getByAltText('채소집 채널 추천 기능 소개').locator('..');
     const stage = recommendationCard.locator('..');
 
     await expect(section).toBeAttached();
-    await expect(sectionHeading).toBeAttached();
     await page.waitForTimeout(1_200);
 
     for (const state of FEATURE_STATES) {
@@ -94,27 +96,29 @@ for (const viewport of VIEWPORTS) {
       const category = page.getByText(state.category, { exact: true }).filter({ visible: true });
       const title = page.getByRole('heading', { name: state.title }).filter({ visible: true });
 
+      const cta = section.getByRole('button', { name: state.label, exact: true });
+      await expect(cta).toHaveAttribute('href', state.href);
       await expect(category).toBeVisible();
       await expect(title).toBeVisible();
-      await expect(sectionHeading).toBeInViewport();
+      await expect(cta).toBeInViewport();
       await expect(card).toBeInViewport({ ratio: 0.99 });
 
-      const [headerBox, stageBox, cardBox, categoryBox, titleBox, headingBox] = await Promise.all([
+      const [headerBox, stageBox, cardBox, categoryBox, titleBox, ctaBox] = await Promise.all([
         getBoundingBox(pageHeader),
         getBoundingBox(stage),
         getBoundingBox(card),
         getBoundingBox(category),
         getBoundingBox(title),
-        getBoundingBox(sectionHeading),
+        getBoundingBox(cta),
       ]);
 
       expect(Math.abs(stageBox.width / stageBox.height - FOLDER_ASPECT_RATIO)).toBeLessThan(0.01);
       expect(Math.abs(cardBox.width / cardBox.height - FOLDER_ASPECT_RATIO)).toBeLessThan(0.01);
-      expect(headingBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 0.5);
+      expect(ctaBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 0.5);
       expect(cardBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 0.5);
       expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
-      expect(headingBox.x).toBeGreaterThanOrEqual(0);
-      expect(headingBox.x + headingBox.width).toBeLessThanOrEqual(viewport.width);
+      expect(ctaBox.x).toBeGreaterThanOrEqual(0);
+      expect(ctaBox.x + ctaBox.width).toBeLessThanOrEqual(viewport.width);
       expect(categoryBox.x).toBeGreaterThanOrEqual(0);
       expect(categoryBox.x + categoryBox.width).toBeLessThanOrEqual(viewport.width);
       expect(titleBox.x).toBeGreaterThanOrEqual(0);
@@ -129,11 +133,8 @@ for (const viewport of VIEWPORTS) {
         expect(mobileCopyBox.width).toBeLessThanOrEqual(stageBox.width + 0.5);
 
         if (viewport.width === 390) {
-          const mobileButton = mobileCopy.getByRole('button');
-          const mobileButtonBox = await getBoundingBox(mobileButton);
-
           expect(titleBox.height).toBeLessThan(46);
-          expect(mobileButtonBox.height).toBeLessThan(32);
+          expect(ctaBox.height).toBeLessThan(32);
         }
       } else {
         expect(categoryBox.x).toBeGreaterThanOrEqual(cardBox.x - 0.5);

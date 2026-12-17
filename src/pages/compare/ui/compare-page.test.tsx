@@ -1143,10 +1143,19 @@ describe('ComparePage', () => {
       screen.queryByRole('heading', { name: '서비스명을 입력해 주세요' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장 중' })).toBeDisabled();
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'comparison', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'comparison' }],
+    ]);
 
     saveResponseGate.resolve(undefined);
 
     expect(await screen.findByRole('button', { name: '저장 완료' })).toBeDisabled();
+    expect(trackMock).toHaveBeenCalledTimes(3);
+    expect(trackMock).toHaveBeenLastCalledWith('channel_comparison_result_saved', {
+      channel_count: 3,
+      save_source: 'onboarding',
+    });
     expect(showToastMock).toHaveBeenCalledWith({
       id: 'compare-result-save-success',
       description: '마이페이지에 결과를 저장했어요',
@@ -1197,6 +1206,11 @@ describe('ComparePage', () => {
       screen.queryByRole('heading', { name: '서비스명을 입력해 주세요' }),
     ).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: '저장 완료' })).toBeDisabled();
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'comparison', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'comparison' }],
+      ['channel_comparison_result_saved', { channel_count: 2, save_source: 'service_name' }],
+    ]);
   });
 
   it('서비스명이 비어 있으면 채널 비교 결과를 저장하지 않는다', async () => {
@@ -1271,6 +1285,59 @@ describe('ComparePage', () => {
     expect(trackMock).not.toHaveBeenCalledWith('result_save_submitted', expect.anything());
   });
 
+  it('비회원의 로그인 안내 노출과 저장 시도를 독립적으로 기록한다', async () => {
+    let showPrompt: (() => void) | undefined;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          if (target.textContent !== '로그인 후 저장 가능해요') {
+            return;
+          }
+          showPrompt = () =>
+            this.callback(
+              [
+                {
+                  target,
+                  isIntersecting: true,
+                  boundingClientRect: new DOMRect(0, 0, 160, 20),
+                  intersectionRect: new DOMRect(0, 0, 160, 10),
+                  rootBounds: new DOMRect(0, 0, 390, 844),
+                } as IntersectionObserverEntry,
+              ],
+              this as unknown as IntersectionObserver,
+            );
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      renderCompareResultPage('?channels=channel-naver,channel-kakao', undefined, {
+        authenticated: false,
+      });
+      const button = await screen.findByRole('button', { name: '결과 저장하기' });
+      await waitFor(() => expect(showPrompt).toBeDefined());
+      vi.useFakeTimers();
+      showPrompt?.();
+      vi.advanceTimersByTime(499);
+      expect(trackMock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(trackMock).toHaveBeenCalledExactlyOnceWith('result_save_login_prompt_viewed', {
+        result_type: 'comparison',
+      });
+      fireEvent.click(button);
+      expect(trackMock).toHaveBeenCalledTimes(2);
+      expect(trackMock).toHaveBeenLastCalledWith('result_save_attempted', {
+        result_type: 'comparison',
+        is_logged_in: false,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('비로그인 사용자는 맞춤 비교 구간 대신 로그인 안내를 보여준다', async () => {
     renderCompareResultPage('?channels=channel-naver,channel-kakao', undefined, {
       authenticated: false,
@@ -1325,10 +1392,14 @@ describe('ComparePage', () => {
       });
     });
     expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
-    expect(trackMock).toHaveBeenCalledWith('result_save_submitted', { result_type: 'comparison' });
-    expect(
-      trackMock.mock.calls.filter(([name]) => name === 'channel_comparison_save_fail'),
-    ).toHaveLength(1);
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'comparison', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'comparison' }],
+      [
+        'channel_comparison_save_fail',
+        { entry_point: 'comparison_result', channel_count: 3, error_code: 'unknown' },
+      ],
+    ]);
   });
 
   it('3개 결과에서 채널을 제거하면 URL을 보존하며 2개 결과로 교체한다', async () => {

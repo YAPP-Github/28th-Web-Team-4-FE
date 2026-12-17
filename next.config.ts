@@ -65,15 +65,18 @@ const nextConfig: NextConfig = {
   }),
 };
 
-export default withSentryConfig(nextConfig, {
-  org: 'yapp-7o',
-  project: 'frontend',
-  // Only print logs for uploading source maps in CI
-  silent: !process.env.CI,
+// 로컬 성능 측정 빌드는 Sentry 릴리스 생성 및 소스맵 업로드도 생략한다.
+export default process.env.NEXT_PUBLIC_COMPARISON_PERF === 'true'
+  ? nextConfig
+  : withSentryConfig(nextConfig, {
+      org: 'yapp-7o',
+      project: 'frontend',
+      // Only print logs for uploading source maps in CI
+      silent: !process.env.CI,
 
-  // Pass the auth token
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-  // Upload a larger set of source maps for prettier stack traces
-  widenClientFileUpload: true,
-  tunnelRoute: '/sentry-tunnel',
-});
+      // Pass the auth token
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      // Upload a larger set of source maps for prettier stack traces
+      widenClientFileUpload: true,
+      tunnelRoute: '/sentry-tunnel',
+    });

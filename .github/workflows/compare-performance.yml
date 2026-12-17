@@ -1,0 +1,173 @@
+name: Compare navigation performance
+run-name: "Compare · ${{ inputs.target }} · ${{ inputs.mode }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 측정 환경
+        type: choice
+        options: [lab, production]
+        required: true
+      mode:
+        description: 측정 범위 (before-after는 Lab 전용)
+        type: choice
+        options: [smoke, before, after, before-after]
+        required: true
+      before_sha:
+        description: 개선 전 전체 SHA (전후 비교 시 필수)
+        type: string
+      after_sha:
+        description: 개선 후 전체 SHA (Production에서는 선택적 배포 검증값)
+        type: string
+      stage:
+        description: 개선 단계 (before 모드는 항상 before, smoke는 선택값 사용)
+        type: choice
+        options: [before, feedback, skeleton, route_prefetch, after]
+        default: before
+      pr_number:
+        description: 결과 댓글을 갱신할 번호 (선택)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-performance
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      TARGET: ${{ inputs.target }}
+      MODE: ${{ inputs.mode }}
+      STAGE: ${{ inputs.stage }}
+      BEFORE: ${{ inputs.before_sha }}
+      AFTER: ${{ inputs.after_sha }}
+      OUT: test-results/compare-performance
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate inputs
+        shell: bash
+        run: |
+          if [[ "$MODE" == before-after ]]; then
+            [[ "$TARGET" == lab && -n "$BEFORE" && "$BEFORE" != "${AFTER:-$GITHUB_SHA}" ]] || {
+              echo "::error::전후 비교는 서로 다른 두 Lab SHA가 필요합니다."; exit 1;
+            }
+          fi
+          for sha in "$BEFORE" "$AFTER"; do
+            [[ -z "$sha" || "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          done
+
+      - uses: ./.github/actions/pnpm-setup-node
+      - run: |
+          pnpm install --frozen-lockfile
+          git restore -- public/mockServiceWorker.js
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run measurements sequentially on this runner
+        shell: bash
+        run: |
+          mkdir -p "$OUT"
+          args=()
+          if [[ "$MODE" == smoke ]]; then args+=(--smoke); fi
+          if [[ "$MODE" == before ]]; then STAGE=before; fi
+          if [[ "$MODE" == after || "$MODE" == before-after ]] && [[ "$STAGE" == before ]]; then STAGE=after; fi
+          function run_measurement() {
+            local stage="$1" sha="$2" phase=after
+            if [[ "$stage" == before ]]; then phase=before; fi
+            local dest="$OUT/$phase"
+            if [[ "$TARGET" == lab ]]; then
+              sha="${sha:-$GITHUB_SHA}"
+              local app="$RUNNER_TEMP/app-$phase"
+              git worktree add --detach "$app" "$sha"
+              (cd "$app" && pnpm install --frozen-lockfile && git restore -- public/mockServiceWorker.js)
+              node --run "perf:compare:$phase" -- --stage "$stage" --app "$app" --sha "$sha" --out "$dest" "${args[@]}"
+            else
+              if [[ -n "$sha" ]]; then args+=(--sha "$sha"); fi
+              node --run "perf:compare:production:$phase" -- --stage "$stage" --out "$dest" "${args[@]}"
+            fi
+          }
+          if [[ "$MODE" == before-after || "$STAGE" == before ]]; then run_measurement before "$BEFORE"; fi
+          if [[ "$STAGE" != before ]]; then run_measurement "$STAGE" "$AFTER"; fi
+
+      - name: Recompute and verify results
+        id: verify
+        if: always()
+        shell: bash
+        run: |
+          dirs=()
+          for dir in "$OUT/before" "$OUT/after"; do
+            if [[ -f "$dir/summary.json" ]]; then dirs+=("$dir"); fi
+          done
+          if [[ ${#dirs[@]} == 0 ]]; then
+            echo '완료된 측정이 없습니다. 실행 로그와 부분 기록을 확인하세요.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [[ "$TARGET" == production && "$MODE" == after ]]; then
+            dirs=(docs/performance/compare/production/before "${dirs[@]}")
+          fi
+          node --run perf:compare:validate -- "${dirs[@]}" | tee "$OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'report<<END_REPORT'
+            cat "$OUT/report.md"
+            echo 'END_REPORT'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Remove credentials from Lab traces
+        id: sanitize
+        if: always()
+        run: python3 scripts/comparison/sanitize-traces.py "$OUT"
+
+      - name: Preserve results and diagnostics
+        if: always() && steps.sanitize.outcome == 'success'
+        id: artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compare-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/compare-performance/
+          retention-days: 14
+          if-no-files-found: warn
+    outputs:
+      report: ${{ steps.verify.outputs.report }}
+      artifact: ${{ steps.artifact.outputs.artifact-url }}
+
+  comment:
+    needs: measure
+    if: inputs.pr_number != '' && needs.measure.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Update performance comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          TARGET: ${{ inputs.target }}
+          REPORT: ${{ needs.measure.outputs.report }}
+          ARTIFACT_URL: ${{ needs.measure.outputs.artifact }}
+        shell: bash
+        run: |
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --silent
+          marker="<!-- compare-performance-$TARGET -->"
+          {
+            echo "$marker"
+            echo "## 비교 결과 전환 성능"
+            echo "$REPORT"
+            echo
+            echo "[실행 기록]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [진단 자료 (14일)]($ARTIFACT_URL)"
+          } > comment.md
+          endpoint="repos/$GITHUB_REPOSITORY/issues"
+          existing=$(gh api "$endpoint/$PR_NUMBER/comments" --paginate | jq -sr --arg marker "$marker" '[.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker)))][0].id // empty')
+          if [[ -n "$existing" ]]; then
+            gh api -X PATCH "$endpoint/comments/$existing" -F body=@comment.md --silent
+          else
+            gh api -X POST "$endpoint/$PR_NUMBER/comments" -F body=@comment.md --silent
+          fi
