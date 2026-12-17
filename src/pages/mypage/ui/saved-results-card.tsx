@@ -1,9 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
-import Link from 'next/link';
+import { Analytics } from '@/shared/lib/analytics/analytics';
 import { ChevronRight } from 'lucide-react';
 
 import type {
@@ -42,7 +40,6 @@ export function SavedResultsCard({
   recommendationsLoading = false,
   recommendationsError = false,
 }: SavedResultsCardProps): JSX.Element {
-  const queryClient = useQueryClient();
   const hasRecommendations = isLoggedIn && recommendations.length > 0;
 
   return (
@@ -51,47 +48,45 @@ export function SavedResultsCard({
       aria-labelledby="saved-results-title"
       className="bg-surface-lowest gap-018 px-030 py-024 w-full rounded-[var(--radius-l)]"
     >
-      <Stack className="gap-010 w-full">
-        <HStack className="w-full">
-          <Text
-            as="h2"
-            id="saved-results-title"
-            variant="heading-lg"
-            className="text-text-highest flex-1"
-          >
-            저장된 결과
-          </Text>
-          {hasRecommendations ? (
-            <Link
-              href="/mypage/saved-results"
-              onClick={() =>
-                captureAnalyticsEvent(queryClient, {
-                  name: 'saved_result_list_expand',
-                  properties: { result_type: 'recommendation' },
-                })
-              }
-              className="gap-002 typo-body-sm text-text-low focus-visible:outline-sys-primary-default rounded-xxs flex items-center outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+      <Analytics.Screen name="mypage" isLoggedIn={isLoggedIn}>
+        <Stack className="gap-010 w-full">
+          <HStack className="w-full">
+            <Text
+              as="h2"
+              id="saved-results-title"
+              variant="heading-lg"
+              className="text-text-highest flex-1"
             >
-              더보기
-              <ChevronRight aria-hidden="true" className="size-016" strokeWidth={1.5} />
-            </Link>
-          ) : null}
-        </HStack>
-        <SavedResultsTabs
-          isLoggedIn={isLoggedIn}
-          recommendations={recommendations}
-          comparisons={comparisons}
-          simulations={simulations}
-          recommendationsLoading={recommendationsLoading}
-          recommendationsError={recommendationsError}
-          comparisonsLoading={isComparisonsLoading}
-          comparisonsError={isComparisonsError}
-          simulationsLoading={isSimulationsLoading}
-          simulationsError={isSimulationsError}
-          previewLimit={3}
-          linkRecommendations
-        />
-      </Stack>
+              저장된 결과
+            </Text>
+            {hasRecommendations ? (
+              <Analytics.Link
+                href="/mypage/saved-results"
+                event="saved_result_list_expand"
+                properties={{ result_type: 'recommendation' }}
+                className="gap-002 typo-body-sm text-text-low focus-visible:outline-sys-primary-default rounded-xxs flex items-center outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                더보기
+                <ChevronRight aria-hidden="true" className="size-016" strokeWidth={1.5} />
+              </Analytics.Link>
+            ) : null}
+          </HStack>
+          <SavedResultsTabs
+            isLoggedIn={isLoggedIn}
+            recommendations={recommendations}
+            comparisons={comparisons}
+            simulations={simulations}
+            recommendationsLoading={recommendationsLoading}
+            recommendationsError={recommendationsError}
+            comparisonsLoading={isComparisonsLoading}
+            comparisonsError={isComparisonsError}
+            simulationsLoading={isSimulationsLoading}
+            simulationsError={isSimulationsError}
+            previewLimit={3}
+            linkRecommendations
+          />
+        </Stack>
+      </Analytics.Screen>
     </Stack>
   );
 }
