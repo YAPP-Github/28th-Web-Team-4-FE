@@ -1206,6 +1206,11 @@ describe('ComparePage', () => {
       screen.queryByRole('heading', { name: '서비스명을 입력해 주세요' }),
     ).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: '저장 완료' })).toBeDisabled();
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'comparison', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'comparison' }],
+      ['channel_comparison_result_saved', { channel_count: 2, save_source: 'service_name' }],
+    ]);
   });
 
   it('서비스명이 비어 있으면 채널 비교 결과를 저장하지 않는다', async () => {
@@ -1334,10 +1339,14 @@ describe('ComparePage', () => {
       });
     });
     expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
-    expect(trackMock).toHaveBeenCalledWith('result_save_submitted', { result_type: 'comparison' });
-    expect(
-      trackMock.mock.calls.filter(([name]) => name === 'channel_comparison_save_fail'),
-    ).toHaveLength(1);
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'comparison', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'comparison' }],
+      [
+        'channel_comparison_save_fail',
+        { entry_point: 'comparison_result', channel_count: 3, error_code: 'unknown' },
+      ],
+    ]);
   });
 
   it('3개 결과에서 채널을 제거하면 URL을 보존하며 2개 결과로 교체한다', async () => {
