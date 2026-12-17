@@ -29,3 +29,35 @@ export class OnboardingUploadError extends Error {
 export function createOnboardingUploadError(error: unknown): OnboardingUploadError {
   return new OnboardingUploadError(error);
 }
+
+export type OnboardingFailureStage = 'file_read' | 'presign' | 'upload' | 'submit';
+
+export class OnboardingError extends Error {
+  readonly domain = 'recommend-onboarding';
+  readonly operation = 'submit';
+  readonly code: string;
+  readonly stage: OnboardingFailureStage;
+  readonly status: number | undefined;
+  readonly #apiError: { code: string; message: string } | undefined;
+
+  constructor(
+    stage: OnboardingFailureStage,
+    error: unknown,
+    code = 'REQUEST_FAILED',
+    status?: number,
+  ) {
+    super(error instanceof Error ? error.message : '온보딩 제출에 실패했어요.', { cause: error });
+    this.name = 'OnboardingError';
+    this.code = code;
+    this.stage = stage;
+    this.status = status ?? getErrorStatus(error);
+    const apiCode = getApiErrorCode(error);
+    this.#apiError = apiCode
+      ? { code: apiCode, message: getApiErrorMessage(error, '') }
+      : undefined;
+  }
+
+  get error() {
+    return this.#apiError;
+  }
+}

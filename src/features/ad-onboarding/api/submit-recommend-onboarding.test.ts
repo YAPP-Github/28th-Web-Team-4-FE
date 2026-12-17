@@ -245,8 +245,9 @@ describe('submitRecommendOnboarding', () => {
   it('제출 실패는 원본 오류를 유지하면서 제출 단계로 분류한다', async () => {
     const error = new Error('private server details');
     submitOnboardingMock.mockRejectedValue(error);
-    await expect(submitRecommendOnboarding(baseAnswer)).rejects.toBe(error);
-    expect(getOnboardingFailureStage(error)).toBe('submit');
+    const failure = await submitRecommendOnboarding(baseAnswer).catch((caught: unknown) => caught);
+    expect(failure).toMatchObject({ name: 'OnboardingError', stage: 'submit', cause: error });
+    expect(getOnboardingFailureStage(failure)).toBe('submit');
   });
 
   it('업로드 파일을 읽을 수 없을 때 제출하지 않고 파일 읽기 단계로 분류한다', async () => {
@@ -264,6 +265,64 @@ describe('submitRecommendOnboarding', () => {
     expect(getOnboardingFailureStage(error)).toBe('file_read');
     expect(presignOnboardingPerformanceFilesMock).not.toHaveBeenCalled();
     expect(submitOnboardingMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      key: '',
+      uploadUrl: 'https://storage.example/file',
+      contentType: 'text/csv',
+      expiresAt: 'today',
+    },
+    { key: 'file', uploadUrl: 'invalid-url', contentType: 'text/csv', expiresAt: 'today' },
+  ])('발급 응답 필수 값이 잘못되면 업로드와 제출을 중단한다', async (item) => {
+    const file = new File(['one'], 'first.csv', { type: 'text/csv' });
+    const answer = {
+      ...baseAnswer,
+      adExperience: {
+        type: 'EXPERIENCED',
+        performanceInput: {
+          mode: 'UPLOAD',
+          fileList: [{ id: 'first', name: 'first.csv', size: 3, file }],
+        },
+      },
+    } as const satisfies RecommendOnboardingAnswer;
+    presignOnboardingPerformanceFilesMock.mockResolvedValue({
+      data: { success: true, data: [item], error: null, code: null },
+      response: new Response(null, { status: 200 }),
+    });
+    const error = await submitRecommendOnboarding(answer).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      name: 'OnboardingError',
+      stage: 'presign',
+      code: 'INVALID_PRESIGN_RESPONSE',
+      status: 200,
+    });
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).cause).toBeInstanceOf(Error);
+    expect(kyPutMock).not.toHaveBeenCalled();
+    expect(submitOnboardingMock).not.toHaveBeenCalled();
+  });
+
+  it('제출 응답에 온보딩 ID가 없으면 제출 단계 검증 오류를 반환한다', async () => {
+    submitOnboardingMock.mockResolvedValue({
+      data: {
+        success: true,
+        data: { onboardingId: '', createdAt: '2026-08-07T00:00:00Z' },
+        error: null,
+        code: null,
+      },
+      response: new Response(null, { status: 201 }),
+    });
+    const error = await submitRecommendOnboarding(baseAnswer).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      name: 'OnboardingError',
+      stage: 'submit',
+      code: 'INVALID_SUBMIT_RESPONSE',
+      status: 201,
+    });
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).cause).toBeInstanceOf(Error);
   });
 
   it('does not submit onboarding when a performance file upload fails', async () => {

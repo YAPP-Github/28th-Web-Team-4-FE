@@ -8,7 +8,7 @@ import {
 import ky from 'ky';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/shared/api/mocks/server';
-import { createOnboardingUploadError } from './onboarding-error';
+import { createOnboardingUploadError, OnboardingError } from './onboarding-error';
 
 it('API 오류의 상태와 업무 코드·메시지를 복사하고 원본 스택을 cause로 보존한다', () => {
   const upstream = new Error('upstream');
@@ -42,4 +42,16 @@ it('스토리지 업로드의 ky HTTP 오류에서 상태를 복사한다', asyn
   const result = createOnboardingUploadError(error);
   expect(result.cause).toBe(error);
   expect(getErrorStatus(result)).toBe(503);
+});
+
+it('제출 실패의 서버 오류 코드와 원인을 보존한다', () => {
+  const original = new ApiError(
+    { status: 422, statusText: '' },
+    { error: { code: 'ONB-007', message: '다시 시도해 주세요.' } },
+  );
+  const error = new OnboardingError('submit', original);
+  expect(error.cause).toBe(original);
+  expect(error.stage).toBe('submit');
+  expect(getErrorStatus(error)).toBe(422);
+  expect(getApiErrorCode(error)).toBe('ONB-007');
 });
