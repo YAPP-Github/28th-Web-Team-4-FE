@@ -8,11 +8,9 @@ export type AuthEmailResolution =
   | { type: 'signup'; email: string };
 
 export function useResolveAuthEmail() {
-  const loginMethodsMutation = useMutation({ mutationFn: getAuthEmailMethods });
-
   return useMutation({
     mutationFn: async (email: string): Promise<AuthEmailResolution> => {
-      const methods = await loginMethodsMutation.mutateAsync(email);
+      const methods = await getAuthEmailMethods(email);
 
       if (methods.includes('LOCAL')) {
         return { type: 'login', email };

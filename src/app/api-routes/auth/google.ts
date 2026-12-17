@@ -47,20 +47,20 @@ export async function postGoogleAuth(request: Request): Promise<Response> {
   });
 
   if (result.error !== undefined) {
-    return upstreamErrorResponse(result.error, result.response?.status);
+    return upstreamErrorResponse(result.error, result.response?.status, 'google-auth');
   }
 
   const resolution = googleResolutionSchema.safeParse(result.data.data);
 
   if (!resolution.success) {
-    return upstreamErrorResponse(null);
+    return upstreamErrorResponse(null, undefined, 'google-auth');
   }
 
   if (resolution.data.status === 'LOGIN') {
     const tokens = extractTokenResponse(resolution.data);
 
     if (!tokens) {
-      return upstreamErrorResponse(null);
+      return upstreamErrorResponse(null, undefined, 'google-auth');
     }
 
     await writeAuthSession(tokens);

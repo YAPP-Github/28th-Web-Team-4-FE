@@ -34,7 +34,12 @@ describe('auth session api', () => {
   it('rejects an invalid session response', async () => {
     fetchMock.mockResolvedValue(Response.json({ authenticated: true }));
 
-    await expect(getAuthSession()).rejects.toThrow('Invalid input');
+    await expect(getAuthSession()).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'INVALID_SESSION_RESPONSE',
+      status: 200,
+      cause: expect.any(Error),
+    });
   });
 
   it.each([

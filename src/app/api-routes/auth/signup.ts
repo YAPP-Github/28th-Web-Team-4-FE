@@ -38,18 +38,18 @@ export async function postSignup(request: Request): Promise<Response> {
   const signupResult = await signup({ body: body.data });
 
   if (signupResult.error !== undefined) {
-    return upstreamErrorResponse(signupResult.error, signupResult.response?.status);
+    return upstreamErrorResponse(signupResult.error, signupResult.response?.status, 'signup');
   }
 
   if (!signupResult.data) {
-    return upstreamErrorResponse(null);
+    return upstreamErrorResponse(null, undefined, 'signup');
   }
 
   const signupTokens = extractTokenResponse(signupResult.data.data);
 
   // 가입 응답에 발급된 토큰이 없으면 계약을 위반한 응답이므로 세션을 만들지 않는다.
   if (!signupTokens) {
-    return upstreamErrorResponse(null);
+    return upstreamErrorResponse(null, undefined, 'signup');
   }
 
   await writeAuthSession(signupTokens);
