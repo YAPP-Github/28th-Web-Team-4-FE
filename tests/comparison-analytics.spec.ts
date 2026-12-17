@@ -1,3 +1,5 @@
+// oxlint-disable-next-line import/no-relative-parent-imports -- Playwright와 Node 실행기가 같은 선택 순서를 사용한다.
+import { selectChannels, entryPaths, type Entry } from '../scripts/comparison/selection.mts';
 import { expect, test, type Page } from '@playwright/test';
 import type { AnalyticsEvent } from '@/shared/lib/analytics/events';
 
@@ -8,7 +10,6 @@ const failed = 'channel_comparison_failed';
 const started = 'channel_comparison_started';
 const feedback = 'channel_comparison_feedback_shown';
 const entered = 'channel_comparison_route_entered';
-type Entry = 'compare' | 'recommend' | 'saved';
 
 type TestWindow = typeof window & {
   comparisonEvents: { name: string; properties: Record<string, unknown> }[];
@@ -62,37 +63,10 @@ function events(page: Page) {
 }
 
 async function select(page: Page, entry: Entry, visit = true) {
-  const paths = {
-    compare: '/compare',
-    recommend: '/recommend/sample',
-    saved: '/recommend/saved/saved-sample',
-  };
   if (visit) {
-    await page.goto(origin + paths[entry]);
+    await page.goto(origin + entryPaths[entry]);
   }
-  const compare = entry === 'compare';
-  const button = page.getByRole('button', {
-    name: compare ? /선택한 채널 비교하기/ : /추천받은 채널로 비교하기/,
-  });
-  await expect(button).toBeVisible({ timeout: 15000 });
-  if (await button.isDisabled()) {
-    const names = entry === 'recommend' ? ['메타', '유튜브', '구글'] : ['네이버', '카카오', '메타'];
-    for (const name of names) {
-      if (name === '구글') {
-        await page.getByRole('button', { name: '다음 추천 채널 보기' }).click();
-      }
-      const checkbox = page.getByRole('checkbox', {
-        name: new RegExp(name + (compare ? ' 선택' : ' 비교 목록 선택')),
-      });
-      if (compare) {
-        await page.getByText(name, { exact: true }).click({ timeout: 8000 });
-      } else {
-        await checkbox.click({ timeout: 8000 });
-      }
-    }
-  }
-  await expect(button).toBeEnabled();
-  return button;
+  return selectChannels(page, entry);
 }
 
 async function outcome(page: Page, terminal = rendered, offset = 0) {
