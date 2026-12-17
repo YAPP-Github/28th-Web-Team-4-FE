@@ -4,7 +4,7 @@ import { isProduction } from '@/lib/is-production';
 
 Sentry.init({
   dsn: 'https://396366f523bc72a71dc4e6270037f332@o4511552841711616.ingest.us.sentry.io/4511562876911616',
-  enabled: isProduction,
+  enabled: isProduction && process.env.NEXT_PUBLIC_COMPARISON_PERF !== 'true',
   tracesSampleRate: 0.1,
   // Enable logs to be sent to Sentry
   enableLogs: true,

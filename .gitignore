@@ -49,6 +49,7 @@ next-env.d.ts
 # Playwright
 node_modules/
 /test-results/
+/comparison-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
