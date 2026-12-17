@@ -25,19 +25,26 @@ import type {
   AnalyticsScopeProperties,
 } from './events';
 
-const ScopeContext = createContext<AnalyticsScopeProperties | null>(null);
+const ScopeContext = createContext<Partial<AnalyticsScopeProperties> | null>(null);
 
 type ScreenProps = {
   name: NonNullable<AnalyticsScopeProperties['screen']>;
-  entryPoint: AnalyticsScopeProperties['entry_point'];
-  isLoggedIn: boolean;
+  entryPoint?: AnalyticsScopeProperties['entry_point'];
+  isLoggedIn?: boolean;
   children: ReactNode;
 };
+
+function scopeValues({ entryPoint, isLoggedIn }: Pick<ScreenProps, 'entryPoint' | 'isLoggedIn'>) {
+  return {
+    ...(entryPoint !== undefined && { entry_point: entryPoint }),
+    ...(isLoggedIn !== undefined && { is_logged_in: isLoggedIn }),
+  };
+}
 
 // 화면은 컨텍스트만 제공한다. 페이지뷰와 실제 콘텐츠 노출은 별도로 기록한다.
 function Screen({ name, entryPoint, isLoggedIn, children }: ScreenProps) {
   return (
-    <ScopeContext value={{ screen: name, entry_point: entryPoint, is_logged_in: isLoggedIn }}>
+    <ScopeContext value={{ screen: name, ...scopeValues({ entryPoint, isLoggedIn }) }}>
       {children}
     </ScopeContext>
   );
@@ -51,7 +58,7 @@ function useScope() {
   return scope;
 }
 
-type ScopeProps = Partial<Pick<ScreenProps, 'entryPoint' | 'isLoggedIn'>> & {
+type ScopeProps = Pick<ScreenProps, 'entryPoint' | 'isLoggedIn'> & {
   section?: AnalyticsScopeProperties['section'];
   children: ReactNode;
 };
@@ -60,9 +67,8 @@ function Scope({ entryPoint, section, isLoggedIn, children }: ScopeProps) {
   const parent = useScope();
   const value = {
     ...parent,
-    entry_point: entryPoint ?? parent.entry_point,
-    is_logged_in: isLoggedIn ?? parent.is_logged_in,
-    section: section ?? parent.section,
+    ...scopeValues({ entryPoint, isLoggedIn }),
+    ...(section !== undefined && { section }),
   };
   return <ScopeContext value={value}>{children}</ScopeContext>;
 }
@@ -77,6 +83,7 @@ type ScopedKey = Exclude<
   | 'channel_comparison_failed'
 >;
 type ClickKey =
+  | 'home_feature_selected'
   | 'comparison_filter_apply'
   | 'simulation_filter_open'
   | 'onboarding_performance_skip'
@@ -93,6 +100,28 @@ type ViewKey =
 type Input<K extends ScopedKey> = Omit<AnalyticsEventProperties<K>, keyof AnalyticsScopeProperties>;
 type ExactInput<K extends ScopedKey, P> = P & Record<Exclude<keyof P, keyof Input<K>>, never>;
 
+// Screen의 값은 선택 사항이지만 이벤트 계약이 요구하는 맥락은 생략할 수 없다.
+type RequiresScope<Field extends keyof AnalyticsScopeProperties> = {
+  [K in ScopedKey]: AnalyticsEventProperties<K> extends Record<Field, unknown> ? K : never;
+}[ScopedKey];
+
+const requiresEntryPoint = {
+  tutorial_begin: true,
+  channel_detail_view: true,
+  channel_comparison_start: true,
+  channel_comparison_complete: true,
+  channel_comparison_save: true,
+  channel_comparison_submit: true,
+  channel_comparison_save_fail: true,
+  simulation_channel_selection_complete: true,
+} satisfies Record<RequiresScope<'entry_point'>, true>;
+
+const requiresLoginState = {
+  result_save_attempted: true,
+  recommendation_view: true,
+  channel_comparison_complete: true,
+} satisfies Record<RequiresScope<'is_logged_in'>, true>;
+
 export function useAnalytics() {
   const client = useQueryClient();
   const context = useScope();
@@ -100,6 +129,12 @@ export function useAnalytics() {
     name: K,
     properties: ExactInput<K, P>,
   ) {
+    if (
+      (context.entry_point === undefined && name in requiresEntryPoint) ||
+      (context.is_logged_in === undefined && name in requiresLoginState)
+    ) {
+      return;
+    }
     // 호출부가 제공한 고유 속성과 컨텍스트를 합치면 원래 이벤트 계약이 된다.
     captureAnalyticsEvent(client, {
       name,

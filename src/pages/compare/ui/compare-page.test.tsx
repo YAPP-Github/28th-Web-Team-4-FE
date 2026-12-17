@@ -1143,10 +1143,19 @@ describe('ComparePage', () => {
       screen.queryByRole('heading', { name: '서비스명을 입력해 주세요' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장 중' })).toBeDisabled();
+    expect(trackMock.mock.calls).toEqual([
+      ['result_save_attempted', { result_type: 'comparison', is_logged_in: true }],
+      ['result_save_submitted', { result_type: 'comparison' }],
+    ]);
 
     saveResponseGate.resolve(undefined);
 
     expect(await screen.findByRole('button', { name: '저장 완료' })).toBeDisabled();
+    expect(trackMock).toHaveBeenCalledTimes(3);
+    expect(trackMock).toHaveBeenLastCalledWith('channel_comparison_result_saved', {
+      channel_count: 3,
+      save_source: 'onboarding',
+    });
     expect(showToastMock).toHaveBeenCalledWith({
       id: 'compare-result-save-success',
       description: '마이페이지에 결과를 저장했어요',
