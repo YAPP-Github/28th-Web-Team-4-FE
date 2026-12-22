@@ -95,7 +95,7 @@ it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', ()
   expect(screen.getByRole('button')).toBeDisabled();
   expect(events[1].properties).toMatchObject({
     failure_reason: 'cancelled',
-    variant: 'feedback',
+    variant: 'skeleton',
     attempt_id: events[0].properties.attempt_id,
   });
   update(['beta', 'gamma', 'delta']);

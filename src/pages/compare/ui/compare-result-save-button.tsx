@@ -26,6 +26,7 @@ type SaveChannelComparisonButtonStatus = ResultSaveButtonStatus;
 type CompareResultSaveButtonProps = {
   channelIds: readonly string[];
   isGuest: boolean;
+  disabled?: boolean;
   onboardingId: string | null;
 };
 
@@ -51,12 +52,13 @@ function SaveButton({ describedBy, disabled, onClick, status }: SaveButtonProps)
 export function CompareResultSaveButton({
   channelIds,
   isGuest,
+  disabled = false,
   onboardingId,
 }: CompareResultSaveButtonProps): JSX.Element {
   const saveChannelComparison = useSaveChannelComparison();
   const { mutate } = saveChannelComparison;
   const [status, setStatus] = useState<SaveChannelComparisonButtonStatus>('idle');
-  const isDisabled = status !== 'idle';
+  const isDisabled = disabled || status !== 'idle';
 
   const handleSaveWithServiceName = (nextServiceName: string): void => {
     trackClientEvent('result_save_submitted', { result_type: 'comparison' });
@@ -180,7 +182,12 @@ export function CompareResultSaveButton({
   return (
     <Tooltip.Root placement="left" offset={12}>
       <Tooltip.Anchor className="w-full lg:w-fit">
-        <SaveButton describedBy={SAVE_RESULT_TOOLTIP_ID} onClick={handleSave} status="idle" />
+        <SaveButton
+          disabled={isDisabled}
+          describedBy={SAVE_RESULT_TOOLTIP_ID}
+          onClick={handleSave}
+          status="idle"
+        />
       </Tooltip.Anchor>
       <Tooltip.Content
         id={SAVE_RESULT_TOOLTIP_ID}

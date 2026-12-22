@@ -19,18 +19,17 @@ import { CompareResultChannelInsightsDqa } from './compare-result-channel-insigh
 import { CompareResultChannelPickerContainer } from './compare-result-channel-picker-container';
 import { CompareResultChannelPerformance } from './compare-result-channel-performance';
 import { CompareResultGuestLock } from './compare-result-guest-lock';
-import { CompareResultErrorState, CompareResultLoadingState } from './compare-result-query-states';
+import { CompareResultErrorState } from './compare-result-query-states';
 import { CompareResultSaveButton } from './compare-result-save-button';
-import { CompareResultSubHeader } from './compare-result-sub-header';
-import { Flex } from '@/shared/ui/layout/flex';
-import { Stack } from '@/shared/ui/layout/stack';
+import { CompareResultLayout } from './compare-result-layout';
+import { CompareResultChannelCardSkeleton, CompareResultSkeleton } from './compare-result-skeleton';
 
-function CompareResultPageContent(): JSX.Element | null {
+function CompareResultPageContent(): JSX.Element {
   const { channelIds, onboardingId, isValid, setChannelIds } =
     useChannelComparisonResultQueryState();
 
   if (!isValid) {
-    return null;
+    return <CompareResultSkeleton />;
   }
 
   return (
@@ -81,7 +80,7 @@ function CompareResultWithQuery({
   };
 
   if (comparisonQuery.isPending) {
-    return <CompareResultLoadingState />;
+    return <CompareResultSkeleton />;
   }
 
   if (comparisonQuery.isError) {
@@ -101,61 +100,49 @@ function CompareResultWithQuery({
     createChannelComparisonHref(channelIds, { onboardingId: onboardingId ?? undefined }),
   )}`;
 
-  return (
-    <Stack
-      as="main"
-      aria-busy={comparisonQuery.isPlaceholderData}
-      className="bg-surface-low min-h-0 flex-1 overflow-hidden"
-    >
-      <CompareResultSubHeader
-        action={
-          <CompareResultSaveButton
-            channelIds={channelIds}
-            isGuest={isGuest}
-            onboardingId={onboardingId}
-          />
-        }
+  const changing = comparisonQuery.isPlaceholderData;
+  const picker =
+    channelIds.length === 2 && displayedChannels.length === 2 ? (
+      <CompareResultChannelPickerContainer
+        channelIds={channelIds}
+        onboardingId={onboardingId}
+        onSelectChannel={addChannel}
       />
-      <Flex className="px-016 sm:px-032 min-h-0 w-full flex-1 justify-center overflow-y-auto overscroll-y-contain lg:px-120">
-        <Stack className="gap-020 pt-040 pb-072 w-full max-w-[792px] self-start">
-          {comparisonQuery.isPlaceholderData ? (
-            <span role="status" className="sr-only">
-              변경된 채널의 비교 결과를 불러오는 중이에요
-            </span>
-          ) : null}
-          <CompareResultChannelCards
-            addChannelSlot={
-              !comparisonQuery.isPlaceholderData &&
-              channelIds.length === 2 &&
-              displayedChannels.length === 2 ? (
-                <CompareResultChannelPickerContainer
-                  channelIds={channelIds}
-                  onboardingId={onboardingId}
-                  onSelectChannel={addChannel}
-                />
-              ) : null
-            }
-            channels={channelCards}
-            removeDisabled={comparisonQuery.isPlaceholderData}
-            onRemoveChannel={removeChannel}
-          />
-          <CompareResultGuestLock loginHref={loginHref} locked={isGuest}>
-            <CompareResultChannelPerformance channels={displayedChannels} />
-          </CompareResultGuestLock>
-          <CompareResultGuestLock loginHref={loginHref} locked={isGuest}>
-            <CompareResultChannelDetailsTable channels={displayedChannels} />
-          </CompareResultGuestLock>
-          <CompareResultChannelCost channels={displayedChannels} />
-          <CompareResultChannelInsightsDqa channels={displayedChannels} />
-        </Stack>
-      </Flex>
-    </Stack>
+    ) : null;
+
+  return (
+    <CompareResultLayout
+      loading={changing ? 'changing' : undefined}
+      action={
+        <CompareResultSaveButton
+          channelIds={channelIds}
+          disabled={changing}
+          isGuest={isGuest}
+          onboardingId={onboardingId}
+        />
+      }
+    >
+      <CompareResultChannelCards
+        addChannelSlot={changing ? <CompareResultChannelCardSkeleton /> : picker}
+        channels={channelCards}
+        removeDisabled={changing}
+        onRemoveChannel={removeChannel}
+      />
+      <CompareResultGuestLock loginHref={loginHref} locked={isGuest}>
+        <CompareResultChannelPerformance channels={displayedChannels} />
+      </CompareResultGuestLock>
+      <CompareResultGuestLock loginHref={loginHref} locked={isGuest}>
+        <CompareResultChannelDetailsTable channels={displayedChannels} />
+      </CompareResultGuestLock>
+      <CompareResultChannelCost channels={displayedChannels} />
+      <CompareResultChannelInsightsDqa channels={displayedChannels} />
+    </CompareResultLayout>
   );
 }
 
 export function CompareResultPage(): JSX.Element {
   return (
-    <Suspense>
+    <Suspense fallback={<CompareResultSkeleton />}>
       <CompareResultPageContent />
     </Suspense>
   );

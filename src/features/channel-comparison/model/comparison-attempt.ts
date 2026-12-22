@@ -30,7 +30,7 @@ type ComparisonAttempt = AttemptMetrics & {
   feedbackShown: boolean;
 };
 
-const VARIANT = 'feedback';
+const VARIANT = 'skeleton';
 const attempts = new WeakMap<QueryClient, ComparisonAttempt>();
 
 export function currentAttempt(client: QueryClient) {
