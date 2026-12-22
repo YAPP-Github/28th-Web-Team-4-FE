@@ -9,11 +9,13 @@ import { CompareResultSubHeaderInfoPopover } from './compare-result-sub-header-i
 
 type CompareResultSubHeaderProps = {
   action: ReactNode;
+  info?: ReactNode;
   title?: string;
 };
 
 export function CompareResultSubHeader({
   action,
+  info = <CompareResultSubHeaderInfoPopover />,
   title = '선택한 채널별 특징과 성과를 비교한 결과예요',
 }: CompareResultSubHeaderProps): JSX.Element {
   return (
@@ -27,7 +29,7 @@ export function CompareResultSubHeader({
           >
             {title}
           </Text>
-          <CompareResultSubHeaderInfoPopover />
+          {info}
         </HStack>
         {action}
       </Flex>

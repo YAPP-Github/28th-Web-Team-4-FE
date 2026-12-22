@@ -87,7 +87,7 @@ export function CompareResultChannelPicker({
   const showList = !isPending && !isError;
 
   return (
-    <Flex className="h-full w-full lg:w-[256px]">
+    <Flex className="h-full w-full">
       <Combobox.Root<ComparisonChannelOption>
         items={options}
         filter={null}
@@ -116,7 +116,7 @@ export function CompareResultChannelPicker({
           aria-label="비교할 채널 추가"
           className={[
             'bg-surface-background-default border-outline-default text-text-low',
-            'flex h-full w-full shrink-0 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-m)] border border-dashed lg:w-[256px]',
+            'flex h-full w-full shrink-0 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-m)] border border-dashed',
             'transition-colors outline-none hover:bg-surface-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-outline-high',
             'disabled:cursor-not-allowed disabled:opacity-50',
           ].join(' ')}

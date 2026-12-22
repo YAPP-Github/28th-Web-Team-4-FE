@@ -11,6 +11,7 @@ import { Text } from '@/shared/ui/text';
 
 import type { CompareResultChannelSummary } from '@/pages/compare/model/compare-result-channel';
 
+import { CompareResultCardList } from './compare-result-card-list';
 import { CompareResultChannelLogo } from './compare-result-channel-logo';
 
 type CompareResultChannelCardsProps = {
@@ -37,7 +38,7 @@ function CompareResultChannelCard({
   return (
     <Flex
       as="article"
-      className="bg-surface-lowest px-016 py-018 h-full w-full shrink-0 cursor-pointer items-start rounded-[var(--radius-m)] lg:w-[256px]"
+      className="bg-surface-lowest px-016 py-018 h-full w-full shrink-0 cursor-pointer items-start rounded-[var(--radius-m)]"
     >
       <JustifyBetween className="w-full items-start">
         <Box aria-hidden="true" className="size-016 shrink-0" />
@@ -93,9 +94,9 @@ export function CompareResultChannelCards({
   const removable = !readOnly && channels.length === 3;
 
   return (
-    <Flex as="ul" className="gap-012 w-full flex-col lg:flex-row">
+    <CompareResultCardList readOnly={readOnly}>
       {channels.map((channel, index) => (
-        <Flex as="li" key={channel.id} className="w-full lg:w-auto">
+        <Flex as="li" key={channel.id}>
           <CompareResultChannelCard
             channel={channel}
             highlighted={index === 0}
@@ -105,11 +106,7 @@ export function CompareResultChannelCards({
           />
         </Flex>
       ))}
-      {!readOnly && addChannelSlot != null ? (
-        <Flex as="li" className="w-full lg:w-auto">
-          {addChannelSlot}
-        </Flex>
-      ) : null}
-    </Flex>
+      {!readOnly && addChannelSlot != null ? <Flex as="li">{addChannelSlot}</Flex> : null}
+    </CompareResultCardList>
   );
 }

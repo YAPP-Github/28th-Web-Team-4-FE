@@ -1335,7 +1335,7 @@ describe('ComparePage', () => {
     expect(
       await screen.findByRole('heading', { name: '선택한 채널별 특징과 성과를 비교한 결과예요' }),
     ).toBeVisible();
-    expect(screen.getAllByRole('heading', { name: '네이버 검색 광고' })[0]).toBeVisible();
+    expect((await screen.findAllByRole('heading', { name: '네이버 검색 광고' }))[0]).toBeVisible();
     expect(screen.queryByText(/^적합도/)).not.toBeInTheDocument();
     expect(screen.getAllByText('로그인하면')[0]).toBeVisible();
     expect(screen.getAllByText('전체 결과를 볼 수 있어요')[0]).toBeVisible();
@@ -1430,6 +1430,10 @@ describe('ComparePage', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '변경된 채널의 비교 결과를 불러오는 중이에요',
     );
+    expect(screen.getByTestId('comparison-card-skeleton')).toBeVisible();
+    expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeDisabled();
+    expect(screen.getByRole('heading', { level: 2, name: '카카오 키워드 광고' })).toBeVisible();
+    expect(screen.getByRole('region', { name: '채널별 상세 정보' })).toBeVisible();
     expect(
       screen.queryByRole('heading', { level: 2, name: '메타 피드 광고' }),
     ).not.toBeInTheDocument();
@@ -1438,6 +1442,8 @@ describe('ComparePage', () => {
     nextResponseGate.resolve();
 
     expect(await screen.findByText('채널 추가하기')).toBeVisible();
+    expect(screen.queryByTestId('comparison-card-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
     expect(
       screen.queryByRole('heading', { level: 2, name: '메타 피드 광고' }),
     ).not.toBeInTheDocument();
@@ -1506,6 +1512,10 @@ describe('ComparePage', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '변경된 채널의 비교 결과를 불러오는 중이에요',
     );
+    expect(screen.getByTestId('comparison-card-skeleton')).toBeVisible();
+    expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeDisabled();
+    expect(screen.getByRole('heading', { level: 2, name: '카카오 키워드 광고' })).toBeVisible();
+    expect(screen.getByRole('region', { name: '채널별 상세 정보' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: '네이버 검색 광고' })).toBeVisible();
     expect(screen.queryByLabelText('비교할 채널 추가')).not.toBeInTheDocument();
 
@@ -1529,6 +1539,8 @@ describe('ComparePage', () => {
       within(screen.getByRole('region', { name: '채널별 인사이트' })).getByText(/메타 피드 광고/),
     ).toBeVisible();
     expect(screen.getAllByRole('button', { name: /비교에서 제거/ })).toHaveLength(3);
+    expect(screen.queryByTestId('comparison-card-skeleton')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '결과 저장하기' })).toBeEnabled();
     expect(requestedChannelIds).toEqual([
       ['channel-naver', 'channel-kakao'],
       ['channel-naver', 'channel-kakao', 'channel-meta'],
@@ -1600,20 +1612,20 @@ describe('ComparePage', () => {
     renderCompareResultPage();
 
     expect(screen.getByRole('status')).toHaveTextContent('비교 결과를 불러오고 있어요');
-    expect(screen.getByText('선택한 채널의 정보를 비교하고 있습니다')).toBeVisible();
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getAllByTestId('comparison-card-skeleton')).toHaveLength(3);
     expect(
-      screen.queryByRole('heading', {
-        name: '선택한 채널별 특징과 성과를 비교한 결과예요',
-      }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('heading', { name: '선택한 채널별 특징과 성과를 비교한 결과예요' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
 
     responseGate.resolve();
 
-    expect(
-      await screen.findByRole('heading', {
-        name: '선택한 채널별 특징과 성과를 비교한 결과예요',
-      }),
-    ).toBeVisible();
+    expect(await screen.findByRole('button', { name: '결과 저장하기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '비교 수치 기준 안내' })).toBeVisible();
+    expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('comparison-card-skeleton')).not.toBeInTheDocument();
   });
 
   it.each([400, 404, 500])(
@@ -1663,9 +1675,7 @@ describe('ComparePage', () => {
     await user.click(await screen.findByRole('button', { name: '다시 시도' }));
 
     expect(
-      await screen.findByRole('heading', {
-        name: '선택한 채널별 특징과 성과를 비교한 결과예요',
-      }),
+      await screen.findByRole('heading', { level: 2, name: '네이버 검색 광고' }),
     ).toBeVisible();
     expect(requestCount).toBe(2);
   });

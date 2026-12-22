@@ -81,7 +81,7 @@ async function outcome(page: Page, terminal = rendered, offset = 0) {
   for (const event of batch) {
     expect(event.properties).toMatchObject({
       attempt_id: id,
-      variant: 'feedback',
+      variant: 'skeleton',
       entry_point: batch[0].properties?.entry_point,
       duration_ms: expect.any(Number),
     });
@@ -155,6 +155,82 @@ for (const entry of ['compare', 'recommend', 'saved'] as const) {
     const second = await outcome(page, rendered, 4);
     expect(second[0].properties?.attempt_id).not.toBe(first[0].properties?.attempt_id);
     expect(second[2].properties?.duration_ms).toBe(second[3].properties?.duration_ms);
+  });
+}
+
+async function holdNextResponse(page: Page, pattern: string) {
+  const gate = Promise.withResolvers<void>();
+  await page.route(
+    pattern,
+    async (route) => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return gate.resolve;
+}
+
+function cardPositions(page: Page) {
+  return page
+    .locator('main:visible ul')
+    .first()
+    .locator(':scope > li')
+    .evaluateAll((cards) =>
+      cards.map((card) => {
+        const { x, y, width, height } = card.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+}
+
+for (const entry of ['compare', 'recommend'] as const) {
+  test(`${entry} 이동 피드백과 첫 조회 스켈레톤을 거쳐 같은 자리에 카드를 표시한다`, async ({
+    page,
+  }) => {
+    const link = await select(page, entry);
+    const resumeRoute = await holdNextResponse(page, '**/compare/result?*');
+    const resumeApi = await holdNextResponse(page, api);
+    const skeleton = page.locator('[data-comparison-skeleton]');
+    const title = page.getByRole('heading', {
+      name: '선택한 채널별 특징과 성과를 비교한 결과예요',
+    });
+    try {
+      const rsc = page.waitForRequest(
+        (request) =>
+          new URL(request.url()).pathname === '/compare/result' && request.headers().rsc === '1',
+      );
+      await link.click({ noWaitAfter: true });
+      await rsc;
+      const pending = page.getByRole('link', { name: '비교 결과로 이동 중...' });
+      await expect(pending).toBeVisible();
+      await expect(skeleton).toHaveCount(0);
+      const requested = page.waitForRequest(api);
+      resumeRoute();
+      await requested;
+
+      await expect(skeleton).toBeVisible();
+      await expect(pending).toHaveCount(0);
+      await expect(title).toBeInViewport();
+      await expect(page.getByText('비교 결과를 불러오고 있어요')).toHaveCount(1);
+      await expect(skeleton.getByTestId('comparison-card-skeleton')).toHaveCount(3);
+      await expect(skeleton.getByRole('button')).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const heading = await title.boundingBox();
+      const cards = await cardPositions(page);
+      expect(cards).toHaveLength(3);
+      expect(cards[0].y).toBe(cards[2].y);
+      resumeApi();
+
+      await outcome(page);
+      await expect(skeleton).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /비교에서 제거/ })).toHaveCount(3);
+      expect(await title.boundingBox()).toEqual(heading);
+      expect(await cardPositions(page)).toEqual(cards);
+    } finally {
+      resumeRoute();
+      resumeApi();
+    }
   });
 }
 
@@ -253,6 +329,9 @@ for (const entry of ['compare', 'recommend'] as const) {
     const first = await outcome(page, failed);
     expect(first[3].properties?.failure_reason).toBe('api_error');
     await page.unroute(api);
+    await page.getByRole('button', { name: '다시 시도' }).click();
+    await expect(page.getByRole('button', { name: /비교에서 제거/ })).toHaveCount(3);
+    expect(await events(page)).toEqual(first);
     await page.goBack();
     await (await select(page, entry, false)).click();
     const second = await outcome(page, rendered, 4);
@@ -274,13 +353,72 @@ for (const entry of ['compare', 'recommend'] as const) {
   });
 }
 
-test('직접 진입과 결과 내부 변경은 제외한다', async ({ page }) => {
-  await page.goto(`${origin}/compare/result?channels=sample-0,sample-1,sample-2`);
-  await page.getByRole('button', { name: '메타 비교에서 제거' }).click();
-  await expect(page.locator('main[aria-busy=false]')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '메타', exact: true })).toHaveCount(0);
-  expect(await events(page)).toEqual([]);
-});
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 960 },
+]) {
+  test(`${viewport.width}px 직접 진입과 채널 변경 중 카드 영역의 배치를 유지한다`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const initial = await holdNextResponse(page, api);
+    const skeleton = page.locator('[data-comparison-skeleton]');
+    const slot = page.getByTestId('comparison-card-skeleton');
+    const main = page.getByRole('main');
+    const add = page.getByLabel('비교할 채널 추가', { exact: true });
+    const save = page.getByRole('button', { name: '결과 저장하기' });
+    const heading = (name: string) => page.getByRole('heading', { name, exact: true, level: 2 });
+
+    const requested = page.waitForRequest(api);
+    await page.goto(`${origin}/compare/result?channels=sample-0,sample-1,sample-2`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await requested;
+    await expect(skeleton).toBeVisible();
+    await expect(slot).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const positions = await cardPositions(page);
+    expect(positions).toHaveLength(3);
+    if (viewport.width === 390) {
+      expect(positions[2].y).toBeGreaterThan(positions[0].y);
+    }
+    initial();
+    await expect(heading('메타')).toBeVisible();
+    expect(await cardPositions(page)).toEqual(positions);
+
+    const remove = await holdNextResponse(page, api);
+    await page.getByRole('button', { name: '메타 비교에서 제거' }).click();
+    await expect(heading('메타')).toHaveCount(0);
+    await expect(heading('네이버')).toBeVisible();
+    await expect(heading('카카오')).toBeVisible();
+    await expect(main).toHaveAttribute('aria-busy', 'true');
+    await expect(skeleton).toHaveCount(0);
+    await expect(slot).toHaveCount(1);
+    await expect(save).toBeDisabled();
+    expect(await cardPositions(page)).toEqual(positions);
+    remove();
+    await expect(add).toBeVisible();
+    expect(await cardPositions(page)).toEqual(positions);
+
+    const append = await holdNextResponse(page, api);
+    await add.click();
+    await page.getByRole('combobox', { name: '추가할 채널 검색' }).fill('유튜브');
+    await page.getByRole('option', { name: /유튜브/ }).click();
+    await expect(slot).toHaveCount(1);
+    await expect(skeleton).toHaveCount(0);
+    await expect(heading('네이버')).toBeVisible();
+    await expect(heading('카카오')).toBeVisible();
+    await expect(save).toBeDisabled();
+    expect(await cardPositions(page)).toEqual(positions);
+    append();
+    await expect(heading('유튜브')).toBeVisible();
+    await expect(main).toHaveAttribute('aria-busy', 'false');
+    await expect(save).toBeEnabled();
+    await expect(slot).toHaveCount(0);
+    expect(await cardPositions(page)).toEqual(positions);
+    expect(await events(page)).toEqual([]);
+  });
+}
 
 test('수집기가 실패해도 비교 결과를 표시한다', async ({ page }) => {
   const button = await select(page, 'compare');
