@@ -12,6 +12,7 @@ const loginRequestSchema = z.object({
 export async function postLogin(request: Request): Promise<Response> {
   return handleAuthSessionMutation({
     request,
+    operation: 'login',
     schema: loginRequestSchema,
     execute: (body) => login({ body }),
   });

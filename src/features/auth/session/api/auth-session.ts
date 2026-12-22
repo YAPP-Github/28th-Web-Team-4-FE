@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AuthError } from '@/features/auth/session/model/auth-error';
 
 import { ensureResponseOk, parseJsonResponse } from '@/shared/api/response';
 
@@ -18,7 +19,11 @@ export async function getAuthSession(): Promise<AuthSessionState> {
     credentials: 'same-origin',
   });
 
-  return authSessionStateSchema.parse(await parseJsonResponse<unknown>(response));
+  const result = authSessionStateSchema.safeParse(await parseJsonResponse<unknown>(response));
+  if (!result.success) {
+    throw new AuthError('INVALID_SESSION_RESPONSE', result.error, response.status);
+  }
+  return result.data;
 }
 
 export async function refreshAuthSession(): Promise<void> {

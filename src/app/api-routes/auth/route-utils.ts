@@ -65,12 +65,13 @@ export function invalidRequestResponse(): Response {
 export function upstreamErrorResponse(
   error: unknown,
   status = error instanceof ApiError ? error.status : 502,
+  operation = 'upstream-error-response',
 ): Response {
   if (status >= 500) {
     captureException(error, {
       feature: 'auth-bff',
       'http.status_code': status,
-      operation: 'upstream-error-response',
+      operation,
     });
   }
 

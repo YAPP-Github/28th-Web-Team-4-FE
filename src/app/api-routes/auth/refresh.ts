@@ -22,7 +22,7 @@ export async function postRefresh(request: Request): Promise<Response> {
 
   if ('error' in result) {
     await clearAuthSession();
-    return upstreamErrorResponse(result.error, result.response?.status);
+    return upstreamErrorResponse(result.error, result.response?.status, 'refresh');
   }
 
   return new Response(null, { status: 204 });
