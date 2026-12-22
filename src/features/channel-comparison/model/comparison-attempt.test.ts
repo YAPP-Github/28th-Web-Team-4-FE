@@ -28,12 +28,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('연타와 중복 effect에도 최초 클릭부터 같은 시도로 한 번만 종료한다', () => {
-  const { client, events, start, id } = setup();
+it('중복 effect에도 최초 클릭부터 같은 시도로 한 번만 종료한다', () => {
+  const { client, events, id } = setup();
   vi.advanceTimersByTime(787);
-  expect(start()).toBe(id);
   vi.advanceTimersByTime(1038);
-  expect(start()).toBe(id);
   for (let i = 0; i < 2; i++) {
     expect(recordComparisonRouteEntered(client, input)).toBe(id);
     recordComparisonFrame(client, id, 'loading');
@@ -51,7 +49,6 @@ it('연타와 중복 effect에도 최초 클릭부터 같은 시도로 한 번�
   ]);
   expect(events.map((e) => e.properties?.duration_ms)).toEqual([0, 1825, 1825, 4485]);
   expect(events.every((e) => e.properties?.attempt_id === id)).toBe(true);
-  expect(events.at(-1)?.properties?.repeated_click).toBe(true);
   expect(currentAttempt(client)).toBeUndefined();
   expect(client.getQueryCache().getAll()).toHaveLength(0);
 });
@@ -71,15 +68,14 @@ it.each([15000, 30000, 35000])(
 );
 
 it('장시간 대기 중인 시도는 종료하지 않고 실제 요청 시간 초과를 기록한다', () => {
-  const { client, events, start, id } = setup();
+  const { client, events, id } = setup();
   vi.advanceTimersByTime(35000);
-  expect(start()).toBe(id);
+  expect(currentAttempt(client)?.attemptId).toBe(id);
   expect(events).toHaveLength(1);
   recordComparisonFrame(client, id, 'timeout');
   expect(events.at(-1)?.properties).toMatchObject({
     duration_ms: 35000,
     failure_reason: 'timeout',
-    repeated_click: true,
   });
   expect(currentAttempt(client)).toBeUndefined();
 });
@@ -112,6 +108,15 @@ it('다른 대상으로 이동하면 이전 시도를 취소하고 새 시도를
   expect(next).not.toBe(id);
   expect(events[1].properties).toMatchObject({ attempt_id: id, failure_reason: 'cancelled' });
   expect(events[2].properties).toMatchObject({ attempt_id: next, entry_point: 'recommend' });
+});
+
+it('같은 대상으로 새 이동이 시작되면 이전 시도를 취소하고 새 시도를 기록한다', () => {
+  const { client, events, id, start } = setup();
+  const next = start();
+  expect(next).not.toBe(id);
+  expect(events[1].properties).toMatchObject({ attempt_id: id, failure_reason: 'cancelled' });
+  expect(events[2].properties).toMatchObject({ attempt_id: next });
+  expect(currentAttempt(client)?.attemptId).toBe(next);
 });
 
 it('직접 진입과 쿼리 불일치 시 결과 표시를 집계하지 않는다', () => {

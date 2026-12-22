@@ -8,10 +8,7 @@ import NumberFlow from '@number-flow/react';
 import { useReducedMotion } from 'motion/react';
 
 import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
-import {
-  useComparisonNavigation,
-  isComparisonSelectionComplete,
-} from '@/features/channel-comparison';
+import { ComparisonLink } from '@/features/channel-comparison';
 import { ChannelDetailContentSkeleton, openChannelDetailModal } from '@/features/channel-detail';
 import { useRecommendations } from '@/pages/recommend-result/api/use-recommendations';
 import {
@@ -26,7 +23,6 @@ import {
 import { Flex } from '@/shared/ui/layout/flex';
 import { Stack } from '@/shared/ui/layout/stack';
 import { VStack } from '@/shared/ui/layout/v-stack';
-import { Button } from '@/shared/ui/button';
 import { showWarningToast } from '@/shared/ui/toast';
 
 import { RecommendedChannelCarousel } from './recommended-channel-carousel';
@@ -42,7 +38,6 @@ type RecommendResultPageProps = {
   serviceName?: string;
   headerTitle?: string;
   headerDescription?: string;
-  onCompare: (channelIds: readonly string[]) => void;
   analyticsSource?: 'recommendation' | 'saved_result';
   analyticsViewKey?: string;
 };
@@ -68,7 +63,6 @@ export function RecommendResultPage({
   serviceName: serviceNameOverride,
   headerTitle,
   headerDescription,
-  onCompare,
   analyticsSource,
   analyticsViewKey,
 }: RecommendResultPageProps): JSX.Element {
@@ -138,10 +132,6 @@ export function RecommendResultPage({
     });
   };
 
-  const handleCompare = (): void => {
-    onCompare(selectedChannelIds);
-  };
-
   return (
     <VStack as="main" className="bg-surface-background-default flex-1">
       <div ref={visibleRef} className="w-full">
@@ -162,13 +152,11 @@ export function RecommendResultPage({
             onOpenDetail={handleOpenDetail}
             onToggleSelection={handleToggleSelection}
           />
-          <Button
-            frame="cta"
-            tone="primary"
-            className="h-[50px] w-full"
-            aria-label={`추천받은 채널로 비교하기 (${selectedChannelIds.length}/${MAX_COMPARISON_CHANNELS})`}
-            disabled={!isComparisonSelectionComplete(selectedChannelIds)}
-            onClick={handleCompare}
+          <ComparisonLink
+            entryPoint="recommend"
+            channelIds={selectedChannelIds}
+            onboardingId={onboardingId}
+            label={`추천받은 채널로 비교하기 (${selectedChannelIds.length}/${MAX_COMPARISON_CHANNELS})`}
           >
             추천받은 채널로 비교하기 (
             <NumberFlow
@@ -179,7 +167,7 @@ export function RecommendResultPage({
               opacityTiming={{ duration: 150, easing: NUMBER_FLOW_EASE_OUT_CUBIC }}
             />
             /{MAX_COMPARISON_CHANNELS})
-          </Button>
+          </ComparisonLink>
         </Stack>
       </Flex>
     </VStack>
@@ -193,8 +181,6 @@ export function RecommendResultWithRecommendations({
   const serviceName = useRecommendOnboardingStore((state) => state.answer?.serviceName ?? '채소집');
   const recommendationsQuery = useRecommendations(onboardingId);
   const [activeOnboardingId, setActiveOnboardingId] = useState(onboardingId);
-
-  const handleCompare = useComparisonNavigation('recommend', activeOnboardingId);
 
   return (
     <>
@@ -214,7 +200,6 @@ export function RecommendResultWithRecommendations({
         analyticsSource="recommendation"
         analyticsViewKey={onboardingId}
         onboardingId={activeOnboardingId}
-        onCompare={handleCompare}
       />
     </>
   );

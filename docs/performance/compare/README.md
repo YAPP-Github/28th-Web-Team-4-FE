@@ -63,14 +63,14 @@ node --run perf:compare:after -- --stage feedback
 node --run perf:compare:after
 ```
 
-현재 체크아웃을 사용한다. 별도 앱 경로는 `--app`, 새 출력 경로는 `--out`으로 지정한다. `node --run perf:compare:production:before`와 `node --run perf:compare:production:after`는 실제 **https://chaeso-zip.com/compare**에 접속한다. 정식 운영 실행은 Actions에서 한 번만 수행한다.
+각 실행은 해당 단계의 체크아웃을 사용한다. `feedback` 단계는 `Link`의 자동 prefetch를 끄고 대기 표시를 측정한다. 버튼과 링크를 모두 지원하는 동일한 측정기로 기준값을 다시 수집한다. 별도 앱 경로는 `--app`, 새 출력 경로는 `--out`으로 지정한다. `node --run perf:compare:production:before`와 `node --run perf:compare:production:after`는 실제 **https://chaeso-zip.com/compare**에 접속한다. 정식 운영 실행은 Actions에서 한 번만 수행한다.
 
 ## 측정 규칙과 해석
 
 - 단일 Chromium, 1440×960, 재시도 0회. 각 쌍은 빈 브라우저 컨텍스트에서 시작한다. 최초 결과 표시 후 뒤로 가서 같은 세 채널로 60초 안에 다시 진입한다. 최초 방문이 실패하면 재방문도 실패로 남긴다.
 - Lab은 `/compare`에서 네이버·카카오·메타, `/recommend/comparison-guest`에서 잠기지 않은 메타·유튜브·구글을 선택한다. 모의 서버에 등록된 게스트 온보딩 ID를 사용한다. 첫 채널 선택 직전에 감속을 적용하고 캐시는 유지한다. Slow 4G는 지연 562.5ms, 다운로드 180,000B/s, 업로드 84,375B/s다.
 - Production은 계정과 온보딩을 생성하지 않는다. 최초 실행 시 공개 목록 첫 페이지의 세 채널 ID를 고정한다. 이후에는 저장한 ID를 같은 순서로 선택한다. 채널 누락, HTTP 429, 배포 자산 버전 변경, 단계 불일치 시 중단한다. 브라우저의 PostHog·GA·Sentry 전송을 CDP로 차단한다. 운영 서버 접근 로그와 API 부하는 발생한다.
-- `clickEpoch`는 활성화된 비교 버튼 클릭 시각이다. 나머지는 클릭 기준 ms다. `feedbackMs`는 버튼 대기 상태, 로딩, 오류 또는 카드가 처음 보이는 프레임이다. `routeEnteredMs`는 결과 화면이 앱의 라우트 진입을 기록한 시각이다. `renderedMs`는 세 채널 제목이 뷰포트에 모두 보이고 결과 로딩이 끝난 프레임이다. 프레임 검사는 DOM과 requestAnimationFrame을 사용하므로 실제 디스플레이 출력 시각과 차이가 있다.
+- `clickEpoch`는 활성화된 비교 버튼 또는 링크의 클릭 시각이다. 나머지는 클릭 기준 ms다. `feedbackMs`는 버튼·링크 대기 상태, 로딩, 오류 또는 카드가 처음 보이는 프레임이다. `routeEnteredMs`는 결과 화면이 앱의 라우트 진입을 기록한 시각이다. `renderedMs`는 세 채널 제목이 뷰포트에 모두 보이고 결과 로딩이 끝난 프레임이다. 프레임 검사는 DOM과 requestAnimationFrame을 사용하므로 실제 디스플레이 출력 시각과 차이가 있다.
 - `requests`는 CDP에서 관측한 비교 API, RSC, JS별 시작·헤더 수신·종료 시간과 캐시 및 prefetch 신호를 담는다. 클릭 전 요청은 음수다. 첫 비교 요청의 시작과 본문 수신 완료를 `apiStartMs`와 `apiEndMs`에 기록한다. 조회가 없는 재방문은 두 필드 모두 null이며 API 통계에서 제외한다. 응답이 끝나지 않은 요청은 종료 시각이 null이다.
 - `summary.json`은 성공한 표본에서 조건별 nearest-rank P50·P90·P95·최댓값을 구한다. 실패와 시간 초과는 전체 건수에 포함하며 실행은 실패로 표시한다. 강제 중단 시 `samples.jsonl`로 완료된 시도를 확인한다.
 - 조건별 결과 시간이 가장 긴 3건, 첫 반응이 가장 느린 1건과 실패를 진단 대상으로 남긴다. Lab은 Trace와 스크린샷을 보관하고 업로드 전에 Trace의 쿠키와 인증 헤더를 제거한다. `pnpm exec playwright show-trace <파일.zip>`으로 확인한다. 운영은 Trace를 만들지 않고 게스트임을 확인한 성공 화면의 카드 영역만 캡처한다.

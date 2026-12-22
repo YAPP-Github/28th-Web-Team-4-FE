@@ -18,9 +18,8 @@ import type { RecommendedChannel } from '@/pages/recommend-result/model/recommen
 
 import { RecommendResultPage, RecommendResultWithRecommendations } from './recommend-result-page';
 
-const { onCompareMock, pushMock, showWarningToastMock, trackMock } = vi.hoisted(() => ({
+const { pushMock, showWarningToastMock, trackMock } = vi.hoisted(() => ({
   trackMock: vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
-  onCompareMock: vi.fn<(channelIds: readonly string[]) => void>(),
   pushMock: vi.fn<(href: string) => void>(),
   showWarningToastMock: vi.fn<(description: string, options?: { id?: string }) => void>(),
 }));
@@ -211,9 +210,7 @@ function renderWithProviders(children: ReactNode) {
 }
 
 function renderRecommendResultPage(props?: { isGuest?: boolean }) {
-  return renderWithProviders(
-    <RecommendResultPage headerAction={null} onCompare={onCompareMock} {...props} />,
-  );
+  return renderWithProviders(<RecommendResultPage headerAction={null} {...props} />);
 }
 
 function getSelectionCheckbox(name: string) {
@@ -310,13 +307,7 @@ describe('RecommendResultPage', () => {
     '%s에서 선택 추가·제거·초과를 실제 결과대로 기록한다',
     async (source) => {
       const user = userEvent.setup();
-      renderWithProviders(
-        <RecommendResultPage
-          headerAction={null}
-          analyticsSource={source}
-          onCompare={onCompareMock}
-        />,
-      );
+      renderWithProviders(<RecommendResultPage headerAction={null} analyticsSource={source} />);
       const boxes = screen.getAllByRole('checkbox', { name: /비교 목록 선택/ });
       await user.click(boxes[0]);
       await user.click(boxes[1]);
@@ -410,7 +401,7 @@ describe('RecommendResultPage', () => {
     expect(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (2/3)' })).toBeDisabled();
 
     await user.click(getSelectionCheckbox('카카오 검색 광고'));
-    expect(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (3/3)' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toBeEnabled();
 
     await user.click(naverCheckbox);
     expect(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (2/3)' })).toBeDisabled();
@@ -434,10 +425,10 @@ describe('RecommendResultPage', () => {
         id: 'recommend-comparison-limit',
       },
     );
-    expect(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (3/3)' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toBeEnabled();
   });
 
-  it('선택한 채널 ID를 비교 콜백에 전달한다', async () => {
+  it('선택한 채널 ID를 담은 비교 링크를 제공한다', async () => {
     const user = userEvent.setup();
     renderRecommendResultPage();
 
@@ -447,9 +438,10 @@ describe('RecommendResultPage', () => {
       await user.click(checkbox);
     }
 
-    await user.click(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (3/3)' }));
-
-    expect(onCompareMock).toHaveBeenCalledWith(['naver-search-ad', 'youtube-ad', 'kakao-business']);
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toHaveAttribute(
+      'href',
+      '/compare/result?channels=naver-search-ad,youtube-ad,kakao-business',
+    );
   });
 
   it('추천 결과의 onboarding ID를 포함해 비교 결과 페이지를 연다', async () => {
@@ -461,19 +453,8 @@ describe('RecommendResultPage', () => {
     );
     await user.click(screen.getByRole('checkbox', { name: '유튜브 검색 광고 비교 목록 선택' }));
     await user.click(screen.getByRole('checkbox', { name: '카카오 검색 광고 비교 목록 선택' }));
-    await user.click(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (3/3)' }));
-
-    expect(capture).toHaveBeenCalledWith({
-      name: 'channel_comparison_started',
-      properties: {
-        attempt_id: expect.any(String),
-        entry_point: 'recommend',
-        variant: 'before',
-        selected_channel_count: 3,
-        duration_ms: 0,
-      },
-    });
-    expect(pushMock).toHaveBeenCalledWith(
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toHaveAttribute(
+      'href',
       '/compare/result?channels=channel-naver,channel-youtube,channel-kakao&onboardingId=onboarding-87',
     );
   });
@@ -503,7 +484,6 @@ describe('RecommendResultPage', () => {
         headerAction={null}
         channels={[recommendationChannel]}
         onboardingId={RECOMMENDATION_ONBOARDING_ID}
-        onCompare={onCompareMock}
       />,
     );
 
@@ -864,9 +844,8 @@ describe('RecommendResultPage', () => {
       .slice(0, 3)) {
       await user.click(checkbox);
     }
-    await user.click(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (3/3)' }));
-
-    expect(pushMock).toHaveBeenCalledWith(
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toHaveAttribute(
+      'href',
       '/compare/result?channels=channel-naver,channel-youtube,channel-kakao&onboardingId=onboarding-authenticated',
     );
 

@@ -215,8 +215,6 @@ type ComparisonAttemptProperties = {
 // UUID 생성 실패 시 GA4에 선택 개수만 보낸다. 부분적인 시도 정보는 허용하지 않는다.
 type WithoutAttempt = { [K in keyof ComparisonAttemptProperties]?: never };
 
-type ComparisonTerminalProperties = ComparisonAttemptProperties & { repeated_click: boolean };
-
 /**
  * 내부 이벤트 key와 호출부가 전달해야 하는 속성의 정적 계약.
  * 공통 속성인 event_version, environment, feature_area는 tracker가 추가한다.
@@ -231,8 +229,8 @@ type AnalyticsEventMap = {
   );
   channel_comparison_route_entered: ComparisonAttemptProperties;
   channel_comparison_feedback_shown: ComparisonAttemptProperties;
-  channel_comparison_rendered: ComparisonTerminalProperties;
-  channel_comparison_failed: ComparisonTerminalProperties & {
+  channel_comparison_rendered: ComparisonAttemptProperties;
+  channel_comparison_failed: ComparisonAttemptProperties & {
     failure_reason: 'cancelled' | 'api_error' | 'navigation_error' | 'timeout';
   };
   recommendation_result_saved: { onboarding_migrated: boolean };

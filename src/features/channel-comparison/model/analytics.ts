@@ -15,7 +15,6 @@ export type AttemptMetrics = {
   attemptId: string;
   entryPoint: ComparisonEntryPoint;
   variant: ComparisonVariant;
-  repeatedClick: boolean;
   selectedChannelCount: number;
 };
 
@@ -68,7 +67,7 @@ export function createComparisonRenderedEvent(
 ): ComparisonAnalyticsEvent {
   return {
     name: events.channelComparisonRendered,
-    properties: { ...properties(attempt, ms), repeated_click: attempt.repeatedClick },
+    properties: properties(attempt, ms),
   };
 }
 
@@ -81,7 +80,6 @@ export function createComparisonFailedEvent(
     name: events.channelComparisonFailed,
     properties: {
       ...properties(attempt, ms),
-      repeated_click: attempt.repeatedClick,
       failure_reason: reason,
     },
   };

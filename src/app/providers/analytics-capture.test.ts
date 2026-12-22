@@ -38,7 +38,7 @@ it('운영 비교 계측은 PostHog에 전송하고 GA에는 시작과 선택 �
   captureAnalyticsEvent(client, { name: 'channel_comparison_feedback_shown', properties });
   captureAnalyticsEvent(client, {
     name: 'channel_comparison_rendered',
-    properties: { ...properties, repeated_click: false },
+    properties,
   });
   expect(posthog).toHaveBeenCalledTimes(4);
   expect(posthog).toHaveBeenCalledWith('channel_comparison_started', {

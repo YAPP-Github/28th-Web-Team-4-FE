@@ -241,7 +241,11 @@ export function installProbe() {
           kind = 'cards';
         } else if (error) {
           kind = 'error';
-        } else if (visible(button) && button.matches(':disabled,[aria-busy=true],[data-pending]')) {
+        } else if (
+          visible(button) &&
+          (button.matches(':disabled,[aria-busy=true],[data-pending]') ||
+            button.querySelector('[data-pending=true]'))
+        ) {
           kind = 'button';
         } else if (
           result &&

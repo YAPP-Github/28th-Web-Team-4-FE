@@ -32,7 +32,7 @@ export type CtaButtonProps =
       size?: 's' | 'm';
     });
 
-const ctaButtonVariants = cva(buttonBaseClassName, {
+export const ctaButtonVariants = cva(buttonBaseClassName, {
   variants: {
     tone: {
       primary:

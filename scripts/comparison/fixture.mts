@@ -98,16 +98,34 @@ export function createMockApi(delayMs = () => 0) {
 
 export async function findPort() {
   for (let port = 3000; port <= 3004; port++) {
-    const probe = createServer();
-    try {
-      probe.listen(port);
-      await once(probe, 'listening');
-      probe.close();
-      return port;
-    } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'EADDRINUSE')) {
+    let available = true;
+    // macOS에서는 wildcard 바인딩이 성공해도 localhost의 IPv6 주소가 이미 점유됐을 수 있다.
+    for (const host of ['127.0.0.1', '::1', undefined]) {
+      const probe = createServer();
+      try {
+        probe.listen(port, host);
+        await once(probe, 'listening');
+        await new Promise<void>((resolve, reject) =>
+          probe.close((error) => (error ? reject(error) : resolve())),
+        );
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') {
+          available = false;
+          break;
+        }
+        if (
+          host === '::1' &&
+          error instanceof Error &&
+          'code' in error &&
+          (error.code === 'EADDRNOTAVAIL' || error.code === 'EAFNOSUPPORT')
+        ) {
+          continue;
+        }
         throw error;
       }
+    }
+    if (available) {
+      return port;
     }
   }
   throw new Error('3000~3004 포트가 모두 사용 중입니다.');

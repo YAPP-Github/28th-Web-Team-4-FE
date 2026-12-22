@@ -13,7 +13,6 @@ it('시도 상태에서 허용한 속성만 가져와 대시보드 계약에 맞
     variant: 'before',
     selectedChannelCount: 3,
     startedAt: 1700,
-    repeatedClick: true,
     targetKey: 'private-key',
     onboardingId: 'secret',
     channelIds: ['private'],
@@ -37,10 +36,10 @@ it('시도 상태에서 허용한 속성만 가져와 대시보드 계약에 맞
   });
   expect(createComparisonRenderedEvent(attempt, 4485)).toEqual({
     name: 'channel_comparison_rendered',
-    properties: { ...common, duration_ms: 4485, repeated_click: true },
+    properties: { ...common, duration_ms: 4485 },
   });
   expect(createComparisonFailedEvent(attempt, 1200, 'api_error')).toEqual({
     name: 'channel_comparison_failed',
-    properties: { ...common, duration_ms: 1200, repeated_click: true, failure_reason: 'api_error' },
+    properties: { ...common, duration_ms: 1200, failure_reason: 'api_error' },
   });
 });

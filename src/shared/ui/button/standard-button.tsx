@@ -39,7 +39,7 @@ export type StandardButtonProps =
       size?: never;
     });
 
-const standardButtonVariants = cva(buttonBaseClassName, {
+export const standardButtonVariants = cva(buttonBaseClassName, {
   variants: {
     tone: {
       primary:

@@ -30,7 +30,7 @@ type ComparisonAttempt = AttemptMetrics & {
   feedbackShown: boolean;
 };
 
-const VARIANT = 'before';
+const VARIANT = 'feedback';
 const attempts = new WeakMap<QueryClient, ComparisonAttempt>();
 
 export function currentAttempt(client: QueryClient) {
@@ -74,10 +74,6 @@ export function startComparisonAttempt(
   const pending = active(client, undefined, startedAt);
   if (pending) {
     const { attempt, ms } = pending;
-    if (attempt.entryPoint === entryPoint && attempt.targetKey === targetKey) {
-      attempt.repeatedClick = true;
-      return attempt.attemptId;
-    }
     finish(client, attempt, ms, 'cancelled');
   }
 
@@ -102,7 +98,6 @@ export function startComparisonAttempt(
     targetKey,
     routeEntered: false,
     feedbackShown: false,
-    repeatedClick: false,
   };
   attempts.set(client, attempt);
   captureComparisonEvent(client, createComparisonStartedEvent(attempt));

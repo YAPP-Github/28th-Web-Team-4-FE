@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import NumberFlow from '@number-flow/react';
 import { Search } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
@@ -46,18 +46,25 @@ const DEFAULT_LIMIT_TOAST = {
 export type ChannelSelectionScreenProps = {
   title: string;
   submitLabel: string;
-  onComplete: (channelIds: readonly string[]) => void;
   selectionLimit?: number;
-  variant?: ChannelSelectionScreenVariant;
   limitToast?: {
     id: string;
     message: string;
   };
   /** 전달되면 각 채널 카드에 "더 보기" 버튼을 노출하고, 클릭 시 해당 채널로 호출한다. */
   onViewDetail?: (channel: ChannelListItem) => void;
-};
-
-type ChannelSelectionScreenVariant = 'default' | 'comparison';
+} & (
+  | {
+      variant?: 'default';
+      onComplete: (channelIds: readonly string[]) => void;
+      renderSubmit?: never;
+    }
+  | {
+      variant: 'comparison';
+      onComplete?: never;
+      renderSubmit: (channelIds: readonly string[], label: string, content: ReactNode) => ReactNode;
+    }
+);
 
 function getCategoryLabel(category: string): string {
   return CHANNEL_CATEGORY_OPTION_LIST.find((option) => option.value === category)?.label ?? '전체';
@@ -217,6 +224,7 @@ export function ChannelSelectionScreen({
   title,
   submitLabel,
   onComplete,
+  renderSubmit,
   selectionLimit = CHANNEL_SELECTION_LIMIT,
   variant = 'default',
   limitToast,
@@ -259,8 +267,25 @@ export function ChannelSelectionScreen({
       return;
     }
 
-    onComplete(channelSelection.selectedIds);
+    onComplete?.(channelSelection.selectedIds);
   };
+
+  const submitContent = (
+    <HStack as="span">
+      {submitLabel} (
+      <Flex as="span">
+        <NumberFlow
+          value={channelSelection.selectedCount}
+          trend={0}
+          animated={!shouldReduceMotion}
+          transformTiming={{ duration: 80, easing: 'ease-out' }}
+          spinTiming={{ duration: 80, easing: 'ease-out' }}
+          opacityTiming={{ duration: 50, easing: 'ease-out' }}
+        />
+      </Flex>
+      /{selectionLimit})
+    </HStack>
+  );
 
   return (
     <Stack className="min-h-0 flex-1">
@@ -319,29 +344,24 @@ export function ChannelSelectionScreen({
             ) : null}
           </Flex>
           <Flex className="justify-center md:justify-end">
-            <Button
-              frame="button"
-              tone="secondary"
-              size="m"
-              disabled={!channelSelection.canSubmit}
-              onClick={handleComplete}
-              className="h-[44px] w-full max-w-[320px]"
-            >
-              <HStack as="span">
-                {submitLabel} (
-                <Flex as="span">
-                  <NumberFlow
-                    value={channelSelection.selectedCount}
-                    trend={0}
-                    animated={!shouldReduceMotion}
-                    transformTiming={{ duration: 80, easing: 'ease-out' }}
-                    spinTiming={{ duration: 80, easing: 'ease-out' }}
-                    opacityTiming={{ duration: 50, easing: 'ease-out' }}
-                  />
-                </Flex>
-                /{selectionLimit})
-              </HStack>
-            </Button>
+            {renderSubmit ? (
+              renderSubmit(
+                channelSelection.selectedIds,
+                `${submitLabel} (${channelSelection.selectedCount}/${selectionLimit})`,
+                submitContent,
+              )
+            ) : (
+              <Button
+                frame="button"
+                tone="secondary"
+                size="m"
+                disabled={!channelSelection.canSubmit}
+                onClick={handleComplete}
+                className="h-[44px] w-full max-w-[320px]"
+              >
+                {submitContent}
+              </Button>
+            )}
           </Flex>
         </Grid>
       </Flex>

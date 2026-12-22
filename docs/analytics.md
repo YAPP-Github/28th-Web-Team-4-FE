@@ -14,9 +14,9 @@
 | `simulator_run_started` | 유효한 채널 선택을 마치고 시뮬레이션 결과로 이동 | `selected_channel_count: number` | PostHog, GA4 |
 | `channel_comparison_started` | 채널 3개 선택 후 첫 비교 클릭 | 공통 속성, `selected_channel_count: number` | PostHog, GA4(선택 개수만) |
 | `channel_comparison_route_entered` | 대상과 일치하는 결과 페이지 커밋 | 공통 속성 | PostHog |
-| `channel_comparison_feedback_shown` | 첫 로딩·카드·오류 화면 표시 | 공통 속성 | PostHog |
-| `channel_comparison_rendered` | 선택한 3개 카드 표시 완료 | 공통 속성, `repeated_click: boolean` | PostHog |
-| `channel_comparison_failed` | 실패, 취소 또는 시간 초과 | 공통 속성, `repeated_click: boolean`, `failure_reason` | PostHog |
+| `channel_comparison_feedback_shown` | 결과 화면의 로딩·카드·오류 중 첫 표시 | 공통 속성 | PostHog |
+| `channel_comparison_rendered` | 선택한 3개 카드 표시 완료 | 공통 속성 | PostHog |
+| `channel_comparison_failed` | 실패, 취소 또는 시간 초과 | 공통 속성, `failure_reason` | PostHog |
 | `recommendation_result_saved` | 추천 결과 저장 API 성공 | `onboarding_migrated: boolean` | PostHog, GA4 |
 | `simulation_result_saved` | 시뮬레이션 결과 저장 API 성공 | `channel_count: number` | PostHog, GA4 |
 | `channel_comparison_result_saved` | 채널 비교 결과 저장 API 성공 | `channel_count: number`, `save_source: 'service_name' \| 'onboarding'` | PostHog, GA4 |
@@ -115,18 +115,20 @@ import { Analytics } from '@/shared/lib/analytics/analytics';
 
 ## 채널 비교 전환
 
-[CHA-196](https://linear.app/chaesozip/issue/CHA-196)에서 [채널 비교 전환 성능 대시보드](https://us.posthog.com/project/497395/dashboard/2513598)의 기존 차트 15개에 맞춰 기록한다. 비교 결과 저장은 별도 이벤트다.
+[CHA-196](https://linear.app/chaesozip/issue/CHA-196)의 [채널 비교 전환 성능 대시보드](https://us.posthog.com/project/497395/dashboard/2513598)에 전환 이벤트를 기록한다. `repeated_click` 속성을 제거했으므로 이에 의존하는 기존 차트는 현재 단계에서 사용할 수 없다. 비교 결과 저장은 별도 이벤트다.
 
 | PostHog 공통 속성 | 의미 |
 | --- | --- |
 | `attempt_id` | 유효한 클릭마다 시작한 시도를 식별하는 무작위 UUID. 같은 전환의 모든 이벤트에서 공유한다. |
 | `entry_point` | 전체 비교는 `compare`, 일반·저장된 추천 결과는 `recommend` |
-| `variant` | 최초 배포는 `before`. 후속 배포에서 실제 변경에 맞춰 `feedback`, `skeleton`, `route_prefetch`, `after`로 변경한다. |
-| `duration_ms` | 첫 클릭 핸들러 진입 시점부터 `performance.now()`로 계산한 누적 밀리초. 숫자로 반올림하며 시작 값은 0이다. |
+| `variant` | 기준값은 `before`, 비교 링크 대기 표시는 `feedback`이다. 이후 단계는 `skeleton`, `route_prefetch`, `after`로 구분한다. |
+| `duration_ms` | 첫 유효한 이동 핸들러 진입 시점부터 `performance.now()`로 계산한 누적 밀리초. 숫자로 반올림하며 시작 값은 0이다. |
 
 ### 측정 시점과 종료
 
-- `before`에서는 같은 대상의 연타에도 기존 이동 호출을 유지한다. 최초 시각과 UUID는 유지하고 종료 이벤트에 `repeated_click=true`를 보낸다. 반복 입력과 중복 네트워크 요청은 별개다.
+- 기존 `before` 구현은 반복 클릭 여부를 종료 이벤트의 `repeated_click`으로 기록했다. 현재 구현에서는 해당 속성을 전송하지 않는다.
+- `feedback`에서는 채널 3개를 선택하면 비교 링크를 표시하고, 같은 탭에서 `onNavigate`가 호출될 때 시도를 시작한다. 새 탭 열기는 제외한다. 이동 중 재입력은 차단하거나 별도로 계측하지 않으며, 새 이동이 시작되면 기존 시도를 취소하고 새 시도를 기록한다. 이 단계에서는 자동 prefetch를 끈다.
+- 첫 피드백 이벤트는 결과 화면의 로딩·카드·오류가 처음 표시될 때 기록한다. 링크 대기 문구의 표시 시간은 Lab과 Production 측정기가 별도로 관찰하며 PostHog 이벤트로 보내지 않는다.
 - 유효한 결과 화면의 커밋에서 라우트 진입을 기록한다. 첫 피드백과 완료는 커밋 이후 첫 `requestAnimationFrame` 시각으로 근사한다. 실제 픽셀 표시 시각과 차이가 날 수 있다. 빈 fallback과 채널 변경 중 이전 데이터는 완료로 세지 않는다.
 - 로딩 없이 카드가 바로 표시되면 첫 피드백과 완료를 같은 시각에 기록한다.
 - 각 시도는 `rendered` 또는 `failed`로 한 번만 종료한다. 다음 비교 클릭에는 새 UUID를 부여한다. 직접 진입, 새로고침 후 복원, 저장된 비교 상세, 결과 내부 채널 교체와 단순 API 재조회는 새 시도를 만들지 않는다.
@@ -136,7 +138,7 @@ import { Analytics } from '@/shared/lib/analytics/analytics';
 | --- | --- |
 | `cancelled` | 뒤로 가기, 다른 화면 이동, 진행 중 대상 교체 또는 `pagehide`. 단순 탭 전환은 제외한다. |
 | `api_error` | 타임아웃을 제외한 기존 쿼리 재시도 종료 후 최종 오류 또는 요청한 세 카드를 구성할 수 없는 결과 |
-| `navigation_error` | 라우터 호출 예외 또는 비교 결과 라우트 오류 경계 진입 |
+| `navigation_error` | 비교 결과 라우트 오류 경계 진입 |
 | `timeout` | 재시도 종료 후 최종 요청이 HTTP 408·504 또는 TimeoutError로 실패한 경우 |
 
 ### 구현과 확인
@@ -180,7 +182,7 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 - 배포 **빌드 전에** Doppler에서 `NEXT_PUBLIC_ANALYTICS_ENVIRONMENT`를 명시한다. 기존 배포에는 없던 값이므로, 누락한 채 배포하면 운영 수집이 중단된다. cd-seoul은 production 값과 두 도구의 키가 있는지 확인한 뒤 빌드한다. 설정값은 출력하지 않는다.
 - `NEXT_PUBLIC_*`는 빌드에 고정된다. 환경을 바꾸려면 해당 환경값으로 다시 빌드·배포한다. staging은 별도 PostHog 프로젝트와 GA4 stream/property를 사용하는 것을 권장하며, 실제 분리 여부는 배포 담당자가 확인한다.
 - 적용 후 기존 6개 이벤트를 각각 한 번 발생시켜 이름·필수 속성·발생 횟수·metadata와 양쪽 수신을 확인한다. SDK mock 테스트는 실제 수집 성공을 보장하지 않는다.
-- 문제가 있으면 기존 배포 artifact로 되돌릴 수 있다. 이번 변경은 기존 이벤트 이름이나 수집 데이터를 삭제하지 않으므로 기존 대시보드를 유지할 수 있다. 헬스체크 분리 이후 빌드한 artifact로 복구하면 서버 분석 없이 이전 브라우저 환경 정책을 적용할 수 있다.
+- 문제가 있으면 기존 배포 artifact로 되돌릴 수 있다. 기존 이벤트 이름은 유지하지만 `repeated_click`에 의존하는 차트는 현재 단계에서 사용할 수 없다. 헬스체크 분리 이후 빌드한 artifact로 복구하면 서버 분석 없이 이전 브라우저 환경 정책을 적용할 수 있다.
 
 ## 콘솔 설정
 
