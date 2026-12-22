@@ -19,12 +19,14 @@ type SessionMutationResult = {
 
 type SessionMutationOptions<TBody> = {
   request: Request;
+  operation: 'login' | 'google-link' | 'google-signup';
   schema: z.ZodType<TBody>;
   execute: (body: TBody) => Promise<SessionMutationResult>;
 };
 
 export async function handleAuthSessionMutation<TBody>({
   request,
+  operation,
   schema,
   execute,
 }: SessionMutationOptions<TBody>): Promise<Response> {
@@ -41,17 +43,17 @@ export async function handleAuthSessionMutation<TBody>({
   const result = await execute(body.data);
 
   if (result.error !== undefined) {
-    return upstreamErrorResponse(result.error, result.response?.status);
+    return upstreamErrorResponse(result.error, result.response?.status, operation);
   }
 
   if (!result.data) {
-    return upstreamErrorResponse(null);
+    return upstreamErrorResponse(null, undefined, operation);
   }
 
   const tokens = extractTokenResponse(result.data.data);
 
   if (!tokens) {
-    return upstreamErrorResponse(null);
+    return upstreamErrorResponse(null, undefined, operation);
   }
 
   await writeAuthSession(tokens);

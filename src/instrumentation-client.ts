@@ -1,11 +1,15 @@
+/** 브라우저 API 오류 처리와 분석·모니터링 도구를 초기화한다. */
 import { privacyOptions } from '@/shared/lib/analytics/privacy';
 import posthog from 'posthog-js';
 import * as Sentry from '@sentry/nextjs';
 
 import { setPostHogReady } from '@/shared/lib/analytics/posthog-ready';
+import { beforeSendError } from '@/shared/lib/sentry/policy';
 import { isProduction } from '@/lib/is-production';
 import { getClientAnalyticsConfig } from '@/shared/lib/analytics/analytics-config';
-import { registerSentryApiErrorInterceptor } from '@/shared/api/sentry-api-error-interceptor';
+import { registerApiErrorInterceptor } from '@/shared/api/api-error-interceptor';
+
+registerApiErrorInterceptor();
 
 const sentryEnabled = isProduction && process.env.NEXT_PUBLIC_COMPARISON_PERF !== 'true';
 const analyticsConfig = getClientAnalyticsConfig();
@@ -41,17 +45,10 @@ Sentry.init({
   replaysOnErrorSampleRate: 1.0,
   replaysSessionSampleRate: 0.1,
   attachStacktrace: true,
-  dataCollection: {},
+  beforeSend: beforeSendError,
   // Add optional integrations for additional features
-  integrations: [
-    Sentry.consoleLoggingIntegration({
-      levels: ['log', 'warn', 'error'],
-    }),
-    Sentry.browserTracingIntegration(),
-  ],
+  integrations: [Sentry.browserTracingIntegration()],
 });
-
-registerSentryApiErrorInterceptor();
 
 if (sentryEnabled) {
   void import('@sentry/nextjs').then((lazyLoadedSentry) => {

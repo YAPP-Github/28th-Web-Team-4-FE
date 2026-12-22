@@ -1,5 +1,8 @@
 import * as Sentry from '@sentry/nextjs';
 
+import { loginMethods } from '@/shared/api/generated';
+import { ApiError } from '@/shared/api/api-error';
+
 import { isTrustedMutation, upstreamErrorResponse } from './route-utils';
 
 vi.mock('@sentry/nextjs', () => ({
@@ -102,6 +105,29 @@ describe('auth BFF upstream errors', () => {
     expect(response.status).toBe(401);
     expect(captureExceptionMock).not.toHaveBeenCalled();
     await expect(response.json()).resolves.toEqual(error);
+  });
+
+  it('SDK 오류의 상태와 원본 JSON만 전달하고 잘못된 본문에는 기본 오류를 사용한다', async () => {
+    const response = new Response(null, { status: 401 });
+    const body = { success: false, error: { code: 'AUTH-002', message: '가입된 이메일입니다.' } };
+    const { error } = await loginMethods({
+      body: { email: 'member@example.test' },
+      fetch: vi.fn<typeof fetch>().mockResolvedValue(Response.json(body, { status: 401 })),
+    });
+    expect(error).toBeInstanceOf(ApiError);
+    const result = upstreamErrorResponse(error);
+    expect(result.status).toBe(401);
+    await expect(result.json()).resolves.toEqual(body);
+    const invalid = upstreamErrorResponse(new ApiError(response, 'invalid'));
+    await expect(invalid.json()).resolves.toMatchObject({ error: { code: 'BFF-002' } });
+    expect(captureExceptionMock).not.toHaveBeenCalled();
+  });
+
+  it('reports the named auth operation for upstream failures', () => {
+    upstreamErrorResponse(new Error('failed'), 503, 'google-auth');
+    expect(captureExceptionMock).toHaveBeenCalledWith(expect.any(Error), {
+      tags: { feature: 'auth-bff', 'http.status_code': 503, operation: 'google-auth' },
+    });
   });
 
   it('reports unexpected upstream server errors', () => {

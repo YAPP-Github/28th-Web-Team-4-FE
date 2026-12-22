@@ -55,9 +55,12 @@ describe('signup email verification API', () => {
       response: new Response(null, { status: 200 }),
     });
 
-    await expect(sendSignupEmailVerificationCode('new@example.com')).rejects.toThrow(
-      '인증 코드 발송 응답 형식이 올바르지 않습니다.',
-    );
+    await expect(sendSignupEmailVerificationCode('new@example.com')).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'INVALID_VERIFICATION_RESPONSE',
+      status: 200,
+      cause: expect.any(Error),
+    });
   });
 
   it('rejects an unsuccessful send-code response', async () => {

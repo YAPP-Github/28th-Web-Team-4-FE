@@ -3,6 +3,7 @@
  */
 
 import ky from 'ky';
+import { z } from 'zod';
 
 import { presignOnboardingPerformanceFiles, submitOnboarding } from '@/shared/api/generated';
 import type {
@@ -12,6 +13,11 @@ import type {
   SubmitOnboardingRequest,
 } from '@/shared/api/generated/types.gen';
 import { captureException } from '@/shared/lib/sentry/error-reporting';
+import {
+  createOnboardingUploadError,
+  OnboardingError,
+  type OnboardingFailureStage,
+} from '@/features/ad-onboarding/model/onboarding-error';
 import type { RecommendOnboardingAnswer } from '@/features/ad-onboarding/model/onboarding-answer';
 import {
   type AgeRangeId,
@@ -25,18 +31,24 @@ import type {
   ServiceTypeId,
 } from '@/features/ad-onboarding/model/common-onboarding-options';
 
-type FailureStage = 'file_read' | 'presign' | 'upload' | 'submit';
-const failureStages = new WeakMap<object, FailureStage>();
+type FailureStage = OnboardingFailureStage;
 function markFailure(error: unknown, stage: FailureStage): never {
-  if ((typeof error === 'object' && error !== null) || typeof error === 'function') {
-    failureStages.set(error, stage);
+  if (
+    error instanceof OnboardingError ||
+    (error instanceof Error && 'stage' in error && error.stage === stage)
+  ) {
+    throw error;
   }
-  throw error;
+  throw new OnboardingError(stage, error);
 }
 export function getOnboardingFailureStage(error: unknown): FailureStage {
-  return (typeof error === 'object' && error !== null) || typeof error === 'function'
-    ? (failureStages.get(error) ?? 'submit')
-    : 'submit';
+  if (error instanceof OnboardingError) {
+    return error.stage;
+  }
+  if (error instanceof Error && 'stage' in error && error.stage === 'upload') {
+    return 'upload';
+  }
+  return 'submit';
 }
 async function withFailureStage<T>(stage: FailureStage, action: () => Promise<T>): Promise<T> {
   try {
@@ -45,6 +57,16 @@ async function withFailureStage<T>(stage: FailureStage, action: () => Promise<T>
     return markFailure(error, stage);
   }
 }
+
+const presignedSchema = z.array(
+  z.object({
+    key: z.string().min(1),
+    uploadUrl: z.url(),
+    contentType: z.string().min(1),
+    expiresAt: z.string().min(1),
+  }),
+);
+const submitSchema = z.object({ onboardingId: z.string().min(1), createdAt: z.string().min(1) });
 
 type ApiAgeBand = SubmitOnboardingRequest['targetAgeBands'][number];
 
@@ -216,7 +238,16 @@ async function getPerformanceFileKeyList(answer: RecommendOnboardingAnswer): Pro
       throwOnError: true,
     }),
   );
-  const presignedFileList = presignedResponse.data.data;
+  const parsed = presignedSchema.safeParse(presignedResponse.data?.data);
+  if (!parsed.success) {
+    throw new OnboardingError(
+      'presign',
+      parsed.error,
+      'INVALID_PRESIGN_RESPONSE',
+      presignedResponse.response.status,
+    );
+  }
+  const presignedFileList = parsed.data;
 
   if (presignedFileList.length !== fileList.length) {
     markFailure(
@@ -260,14 +291,12 @@ async function uploadPerformanceFiles(
           body: uploadedFile.file,
         });
       } catch (error) {
-        captureException(error, {
-          feature: 'recommend-onboarding',
-          operation: 'performance-file-upload',
+        const failure = createOnboardingUploadError(error);
+        captureException(failure, {
+          feature: failure.domain,
+          operation: failure.operation,
         });
-        markFailure(
-          new Error('성과 파일 업로드에 실패했어요. 다시 시도해 주세요.', { cause: error }),
-          'upload',
-        );
+        markFailure(failure, 'upload');
       }
     }),
   );
@@ -315,5 +344,14 @@ export async function submitRecommendOnboarding(
       throwOnError: true,
     }),
   );
-  return response.data.data;
+  const parsed = submitSchema.safeParse(response.data?.data);
+  if (!parsed.success) {
+    throw new OnboardingError(
+      'submit',
+      parsed.error,
+      'INVALID_SUBMIT_RESPONSE',
+      response.response.status,
+    );
+  }
+  return parsed.data;
 }

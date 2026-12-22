@@ -18,6 +18,7 @@ const googleSignupRequestSchema = z.object({
 export async function postGoogleSignup(request: Request): Promise<Response> {
   return handleAuthSessionMutation({
     request,
+    operation: 'google-signup',
     schema: googleSignupRequestSchema,
     execute: (body) => signupGoogle({ body }),
   });

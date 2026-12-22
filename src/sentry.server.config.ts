@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 
+import { beforeSendError } from '@/shared/lib/sentry/policy';
 import { isProduction } from '@/lib/is-production';
 
 Sentry.init({
@@ -8,7 +9,5 @@ Sentry.init({
   tracesSampleRate: 0.1,
   // Enable logs to be sent to Sentry
   enableLogs: true,
-  // Empty object opts into the DEFAULTS path, collecting all available data
-  // (userInfo, bodies, headers, genAI, etc.). Secret-like values are always scrubbed.
-  dataCollection: {},
+  beforeSend: beforeSendError,
 });
