@@ -13,9 +13,6 @@ vi.mock('@/pages/recommend-result/api/use-saved-recommendation', () => ({
 vi.mock('@/pages/recommend-result/model/recommended-channels', () => ({
   mapRecommendationItemsToChannels: () => [],
 }));
-vi.mock('@/features/channel-comparison', () => ({
-  useComparisonNavigation: () => () => undefined,
-}));
 vi.mock('./recommend-result-page', () => ({ RecommendResultPage: () => <div>추천 상세</div> }));
 
 it('저장된 추천은 정상 렌더링 후 일반 추천과 구분해 기록한다', () => {

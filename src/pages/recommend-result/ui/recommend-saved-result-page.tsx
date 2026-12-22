@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react';
 
-import { useComparisonNavigation } from '@/features/channel-comparison';
 import { useSavedRecommendation } from '@/pages/recommend-result/api/use-saved-recommendation';
 import { mapRecommendationItemsToChannels } from '@/pages/recommend-result/model/recommended-channels';
 import { useSavedResultView } from '@/shared/lib/analytics/saved-result-view';
@@ -31,7 +30,6 @@ export function RecommendSavedResultPage({
 }: {
   recommendationId: string;
 }): JSX.Element {
-  const handleCompare = useComparisonNavigation('recommend');
   const recommendationQuery = useSavedRecommendation(recommendationId);
   useSavedResultView(
     recommendationId,
@@ -67,7 +65,6 @@ export function RecommendSavedResultPage({
       headerAction={null}
       headerTitle="저장된 채널 추천 결과예요"
       headerDescription="저장 시점의 추천 결과를 보여드려요"
-      onCompare={handleCompare}
       serviceName="저장된 추천 결과"
     />
   );

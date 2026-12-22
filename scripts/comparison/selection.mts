@@ -15,9 +15,9 @@ export function labChoices(entry: Entry) {
 }
 
 export function compareButton(page: Page, entry: Entry) {
-  return page.getByRole('button', {
-    name: entry === 'compare' ? /선택한 채널 비교하기/ : /추천받은 채널로 비교하기/,
-  });
+  const name = entry === 'compare' ? /선택한 채널 비교하기/ : /추천받은 채널로 비교하기/;
+  // 개선 전에는 활성 버튼, 개선 후에는 같은 이름의 링크로 이동한다.
+  return page.getByRole('button', { name }).or(page.getByRole('link', { name }));
 }
 
 export async function selectChannels(
@@ -41,6 +41,8 @@ export async function selectChannels(
       }
     }
   }
-  await button.and(page.locator(':enabled')).waitFor({ timeout: 8000 });
+  await button
+    .and(page.locator('button:enabled, a[href]:not([aria-disabled=true])'))
+    .waitFor({ timeout: 8000 });
   return button;
 }

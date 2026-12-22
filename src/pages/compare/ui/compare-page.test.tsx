@@ -292,8 +292,9 @@ function getChannelCheckbox(name: string) {
   return screen.getByRole('checkbox', { name: new RegExp(`${escapeRegExp(name)} 선택`) });
 }
 
-function getCompareButton() {
-  return screen.getByRole('button', { name: /선택한 채널 비교하기/ });
+function getCompareAction() {
+  const name = /선택한 채널 비교하기/;
+  return screen.queryByRole('link', { name }) ?? screen.getByRole('button', { name });
 }
 
 function getCategoryTrigger(selectedCount?: number) {
@@ -368,7 +369,7 @@ describe('ComparePage', () => {
       'aria-current',
       'page',
     );
-    expect(getCompareButton()).toBeDisabled();
+    expect(getCompareAction()).toBeDisabled();
     expect(requestedUrl?.searchParams.get('page')).toBe('0');
     expect(requestedUrl?.searchParams.get('size')).toBe('12');
     expect(requestedUrl?.searchParams.has('sort')).toBe(false);
@@ -417,7 +418,7 @@ describe('ComparePage', () => {
     await user.click(getChannelCheckbox('메타 피드 광고'));
 
     expect(getSelectedChannelsTrigger(3)).toHaveTextContent('3개');
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
 
     await user.click(getSelectedChannelsTrigger(3));
     const popover = await screen.findByTestId('selected-channels-popover');
@@ -455,13 +456,13 @@ describe('ComparePage', () => {
       within(pagedPopover).getByRole('button', { name: '카카오 키워드 광고 선택 해제' }),
     );
     expect(getSelectedChannelsTrigger(3)).toBeVisible();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
     expect(within(pagedPopover).queryByText('카카오 키워드 광고')).not.toBeInTheDocument();
     expect(screen.getByTestId('selected-channels-popover')).toBeVisible();
 
     await user.click(within(pagedPopover).getByRole('button', { name: '완료' }));
     expect(getSelectedChannelsTrigger(2)).toBeVisible();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (2/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (2/3)');
     expect(within(pagedPopover).getByRole('button', { name: '편집' })).toBeVisible();
     expect(
       within(pagedPopover).queryByRole('button', { name: '카카오 키워드 광고 선택 해제' }),
@@ -502,7 +503,7 @@ describe('ComparePage', () => {
 
     await user.click(within(reopenedPopover).getByRole('button', { name: '초기화' }));
     expect(getSelectedChannelsTrigger(2)).toBeVisible();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (2/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (2/3)');
     expect(getChannelCheckbox('네이버 검색 광고')).toBeChecked();
     expect(screen.getByText('아직 선택한 채널이 없어요.')).toBeVisible();
     expect(screen.getByRole('button', { name: '초기화' })).toBeDisabled();
@@ -513,7 +514,7 @@ describe('ComparePage', () => {
 
     await user.click(screen.getByRole('button', { name: '완료' }));
     expect(getSelectedChannelsTrigger(0)).toBeVisible();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
     expect(getChannelCheckbox('네이버 검색 광고')).not.toBeChecked();
     expect(screen.getByRole('button', { name: '편집' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: '완료' })).not.toBeInTheDocument();
@@ -544,12 +545,12 @@ describe('ComparePage', () => {
     expect(screen.getByText('아직 선택한 채널이 없어요.')).toBeVisible();
     expect(screen.getByRole('button', { name: '완료' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: '편집' })).not.toBeInTheDocument();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
     expect(getChannelCheckbox('네이버 검색 광고')).toBeChecked();
 
     await user.click(screen.getByRole('button', { name: '완료' }));
     expect(getSelectedChannelsTrigger(0)).toBeVisible();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
     expect(getChannelCheckbox('네이버 검색 광고')).not.toBeChecked();
     expect(screen.getByRole('button', { name: '편집' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: '완료' })).not.toBeInTheDocument();
@@ -887,7 +888,7 @@ describe('ComparePage', () => {
     expect(await screen.findByText('네이버 검색 광고 2')).toBeVisible();
     expect(screen.queryByText('네이버 검색 광고')).not.toBeInTheDocument();
     expect(screen.getAllByRole('checkbox')).toHaveLength(12);
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (1/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (1/3)');
 
     await user.click(screen.getByRole('button', { name: '페이지 1' }));
 
@@ -980,12 +981,12 @@ describe('ComparePage', () => {
     await user.click(naverCheckbox);
 
     expect(naverCheckbox).toBeChecked();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (1/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (1/3)');
 
     await user.click(naverCheckbox);
 
     expect(naverCheckbox).not.toBeChecked();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
   });
 
   it('선택 한도를 3개로 유지하고 경고 토스트를 보여준다', async () => {
@@ -1002,13 +1003,13 @@ describe('ComparePage', () => {
     expect(getChannelCheckbox('카카오 키워드 광고')).toBeChecked();
     expect(getChannelCheckbox('메타 피드 광고')).toBeChecked();
     expect(getChannelCheckbox('유튜브 영상 광고')).not.toBeChecked();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
     expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지만 선택 가능해요.', {
       id: 'compare-selection-limit',
     });
   });
 
-  it('3개 선택 시 CTA를 활성화하고 비교 결과 페이지로 이동한다', async () => {
+  it('3개 선택 시 순서대로 비교 결과 링크를 만들고 클릭 전에는 시작을 기록하지 않는다', async () => {
     const user = userEvent.setup();
     renderComparePage();
     expect(await screen.findByText('네이버 검색 광고')).toBeVisible();
@@ -1016,26 +1017,14 @@ describe('ComparePage', () => {
     await user.click(getChannelCheckbox('네이버 검색 광고'));
     await user.click(getChannelCheckbox('카카오 키워드 광고'));
 
-    expect(getCompareButton()).toBeDisabled();
+    expect(getCompareAction()).toBeDisabled();
 
     await user.click(getChannelCheckbox('메타 피드 광고'));
-    expect(getCompareButton()).toBeEnabled();
-
-    await user.click(getCompareButton());
-
-    expect(pushMock).toHaveBeenCalledWith(
+    expect(screen.getByRole('link', { name: '선택한 채널 비교하기 (3/3)' })).toHaveAttribute(
+      'href',
       '/compare/result?channels=channel-naver,channel-kakao,channel-meta',
     );
-    expect(capture).toHaveBeenCalledExactlyOnceWith({
-      name: 'channel_comparison_started',
-      properties: {
-        selected_channel_count: 3,
-        attempt_id: expect.any(String),
-        duration_ms: 0,
-        entry_point: 'compare',
-        variant: 'before',
-      },
-    });
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it('비교에 필요한 채널 수보다 적은 channels query는 선택 화면을 유지한다', async () => {
@@ -1043,7 +1032,7 @@ describe('ComparePage', () => {
     expect(await screen.findByText('네이버 검색 광고')).toBeVisible();
 
     expect(getChannelCheckbox('메타 피드 광고')).not.toBeChecked();
-    expect(getCompareButton()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
+    expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (0/3)');
   });
 
   it('API 응답 순서와 필드를 모든 비교 결과 섹션에 표시한다', async () => {

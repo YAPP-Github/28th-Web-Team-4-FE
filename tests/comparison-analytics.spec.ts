@@ -81,7 +81,7 @@ async function outcome(page: Page, terminal = rendered, offset = 0) {
   for (const event of batch) {
     expect(event.properties).toMatchObject({
       attempt_id: id,
-      variant: 'before',
+      variant: 'feedback',
       entry_point: batch[0].properties?.entry_point,
       duration_ms: expect.any(Number),
     });
@@ -150,7 +150,6 @@ for (const entry of ['compare', 'recommend', 'saved'] as const) {
       selected_channel_count: 3,
       entry_point: entry === 'compare' ? 'compare' : 'recommend',
     });
-    expect(first[3].properties?.repeated_click).toBe(false);
     await page.goBack();
     await (await select(page, entry, false)).click();
     const second = await outcome(page, rendered, 4);
@@ -160,31 +159,89 @@ for (const entry of ['compare', 'recommend', 'saved'] as const) {
 }
 
 for (const entry of ['compare', 'recommend'] as const) {
-  test(`${entry} 연타해도 첫 시각을 유지한다`, async ({ page }) => {
-    const button = await select(page, entry);
+  test(`${entry} 이동 중 선택을 변경해도 최초 요청으로 결과에 진입한다`, async ({ page }) => {
+    const link = await select(page, entry);
+    const destination = await link.getAttribute('href');
+    if (!destination) {
+      throw new Error('비교 결과 링크가 없습니다.');
+    }
     const gate = Promise.withResolvers<void>();
+    const blocked = Promise.withResolvers<void>();
     await page.route('**/compare/result?*', async (route) => {
-      await gate.promise;
+      if (route.request().headers().rsc === '1') {
+        blocked.resolve();
+        await gate.promise;
+      }
       await route.continue();
     });
-    await button.click();
-    const gaps = entry === 'compare' ? [787, 1038] : [198];
-    for (const gap of gaps) {
-      await page.waitForTimeout(gap);
+    try {
+      await link.click({ noWaitAfter: true });
+      await blocked.promise;
       if (entry === 'compare') {
-        await button.click();
+        await page.getByText('메타', { exact: true }).click();
       } else {
-        await button.press('Enter');
+        await page.getByRole('checkbox', { name: '구글 비교 목록 선택', exact: true }).click();
       }
+      await expect(page.getByRole('button', { name: /비교하기/ })).toBeDisabled();
+    } finally {
+      gate.resolve();
     }
-    gate.resolve();
-    const batch = await outcome(page);
-    expect(batch[3].properties?.repeated_click).toBe(true);
-    expect(batch[3].properties?.duration_ms).toBeGreaterThanOrEqual(
-      gaps.reduce((sum, n) => sum + n, 0),
+    await page.waitForURL((url) => url.pathname === '/compare/result');
+    expect(new URL(page.url()).searchParams.toString()).toBe(
+      new URL(destination, page.url()).searchParams.toString(),
     );
   });
+}
 
+for (const entry of ['compare', 'recommend', 'saved'] as const) {
+  test(`${entry} 결과 진입 전 뒤로 가면 대기를 해제하고 새 시도로 이동한다`, async ({ page }) => {
+    const link = await select(page, entry);
+    // 이전 기록도 같은 문서에 두어 라우터의 전환 중단과 기존 링크의 복구를 검증한다.
+    await page.evaluate(() => window.history.pushState(null, '', '#selection'));
+    const gate = Promise.withResolvers<void>();
+    const blocked = Promise.withResolvers<void>();
+    await page.route(
+      '**/compare/result?*',
+      async (route) => {
+        blocked.resolve();
+        await gate.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await link.click({ noWaitAfter: true });
+      await blocked.promise;
+      await expect.poll(async () => (await events(page)).map((e) => e.name)).toEqual([started]);
+      const pending = page.getByRole('link', { name: '비교 결과로 이동 중...' });
+      await expect(pending).toBeVisible();
+      await expect(pending.getByText('비교 결과로 이동 중...')).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      await page.goBack();
+      await expect(pending).toHaveCount(0);
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAccessibleName(
+        entry === 'compare' ? '선택한 채널 비교하기 (3/3)' : '추천받은 채널로 비교하기 (3/3)',
+      );
+      await expect(link.locator('[aria-busy=true]')).toHaveCount(0);
+      const cancelled = await events(page);
+      expect(cancelled.map((e) => e.name)).toEqual([started, failed]);
+      expect(cancelled[1].properties).toMatchObject({
+        attempt_id: cancelled[0].properties.attempt_id,
+        failure_reason: 'cancelled',
+      });
+    } finally {
+      gate.resolve();
+    }
+    await link.click();
+    const retry = await outcome(page, rendered, 2);
+    expect(retry[0].properties.attempt_id).not.toBe((await events(page))[0].properties.attempt_id);
+  });
+}
+
+for (const entry of ['compare', 'recommend'] as const) {
   test(`${entry} 최종 API 오류와 재시도`, async ({ page }) => {
     await page.route(api, (route) =>
       route.fulfill({
@@ -209,7 +266,8 @@ for (const entry of ['compare', 'recommend'] as const) {
       await route.abort();
     });
     await (await select(page, entry)).click();
-    await expect.poll(async () => (await events(page)).at(-1)?.name).toBe(feedback);
+    await expect.poll(async () => (await events(page)).map((e) => e.name)).toContain(entered);
+    await expect.poll(async () => (await events(page)).map((e) => e.name)).toContain(feedback);
     await page.goBack();
     gate.resolve();
     expect((await outcome(page, failed))[3].properties?.failure_reason).toBe('cancelled');
