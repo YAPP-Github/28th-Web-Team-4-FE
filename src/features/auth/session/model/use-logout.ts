@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { useMutation, useQueryClient, type MutateOptions } from '@tanstack/react-query';
 
 import { logoutAuthSession } from '@/features/auth/session/api/auth-session';
-import { userQueryKey } from '@/shared/lib/query-keys';
 
-import { authSessionQueryKey, authSessionQueryOptions } from './auth-session-query';
+import { authSessionQueryOptions } from './auth-session-query';
+import { clearUserSession } from './session-cache';
 
 type LogoutMutationOptions = MutateOptions<void, Error, void, unknown>;
 
@@ -34,8 +34,7 @@ export function useLogout() {
   const logoutMutation = useMutation({
     mutationFn: () => logoutWithSessionFallback(queryClient),
     onSuccess: () => {
-      queryClient.setQueryData(authSessionQueryKey, { authenticated: false });
-      queryClient.removeQueries({ queryKey: userQueryKey });
+      clearUserSession(queryClient);
     },
     onError: () => {
       setErrorMessage('로그아웃하지 못했습니다. 다시 시도해 주세요.');

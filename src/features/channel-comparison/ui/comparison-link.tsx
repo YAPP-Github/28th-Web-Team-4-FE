@@ -7,10 +7,12 @@ import { Button } from '@/shared/ui/button';
 import { ctaButtonVariants } from '@/shared/ui/button/cta-button';
 import { standardButtonVariants } from '@/shared/ui/button/standard-button';
 import { cn } from '@/shared/ui/cn';
+import { prefetchChannelComparison } from '@/features/channel-comparison/api/channel-comparison-query-options';
 import type { ComparisonEntryPoint } from '@/features/channel-comparison/model/analytics';
 import {
   createChannelComparisonHref,
   isComparisonSelectionComplete,
+  normalizeComparisonChannelIds,
 } from '@/features/channel-comparison/model/channel-comparison-query';
 import { startComparisonAttempt } from '@/features/channel-comparison/model/comparison-attempt';
 import { useComparisonCancellation } from '@/features/channel-comparison/model/use-comparison-tracking';
@@ -66,7 +68,11 @@ export function ComparisonLink({
     );
   }
 
-  const href = createChannelComparisonHref(channelIds, { onboardingId });
+  const input = {
+    channelIds: normalizeComparisonChannelIds(channelIds),
+    onboardingId: onboardingId ?? null,
+  };
+  const href = createChannelComparisonHref(input.channelIds, { onboardingId });
   return (
     <Link
       href={href}
@@ -76,12 +82,8 @@ export function ComparisonLink({
         'has-[[data-pending=true]]:cursor-wait',
       )}
       onNavigate={() => {
-        startComparisonAttempt(
-          client,
-          { channelIds, onboardingId: onboardingId ?? null },
-          entryPoint,
-          performance.now(),
-        );
+        startComparisonAttempt(client, input, entryPoint, performance.now());
+        void prefetchChannelComparison(client, input);
       }}
     >
       <ComparisonLinkContent label={label}>{children}</ComparisonLinkContent>

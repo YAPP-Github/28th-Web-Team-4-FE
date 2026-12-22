@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
+import { clearGuestCache } from '@/features/auth/session';
 import {
   type SignupAgreements,
   type SignupIdentity,
@@ -23,6 +24,7 @@ export type SignupTermsDraft = SignupAgreements & {
 
 export function useSignupTermsForm(signupDraft: SignupTermsDraft) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const setStoredAgreements = useSignupDraftStore((state) => state.setAgreements);
   const resetSignupDraft = useSignupDraftStore((state) => state.resetSignupDraft);
   const signupCompletedRef = useRef(false);
@@ -46,6 +48,7 @@ export function useSignupTermsForm(signupDraft: SignupTermsDraft) {
     onSuccess: () => {
       const returnTo = signupDraft.returnTo;
       signupCompletedRef.current = true;
+      clearGuestCache(queryClient);
       router.replace(returnTo);
     },
     onError: (error) => {

@@ -7,9 +7,9 @@ import {
   failComparisonAttempt,
   recordComparisonFrame,
   recordComparisonRouteEntered,
-  type ChannelComparisonInput,
   type ComparisonFrame,
 } from './comparison-attempt';
+import type { ChannelComparisonInput } from './channel-comparison-query';
 
 export function useComparisonCancellation(client: QueryClient) {
   useEffect(() => {
