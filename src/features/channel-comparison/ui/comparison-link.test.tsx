@@ -85,7 +85,7 @@ it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', ()
   expect(link).toHaveAccessibleName('비교 결과로 이동 중...');
   expect(screen.getByText('비교 결과로 이동 중...')).toHaveAttribute('aria-busy', 'true');
   expect(link).toHaveAttribute('href', href);
-  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, false);
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, undefined);
   expect(events.map((e) => e.name)).toEqual(['channel_comparison_started']);
   router.pending = false;
   act(() => {
@@ -95,14 +95,14 @@ it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', ()
   expect(screen.getByRole('button')).toBeDisabled();
   expect(events[1].properties).toMatchObject({
     failure_reason: 'cancelled',
-    variant: 'skeleton',
+    variant: 'route_prefetch',
     attempt_id: events[0].properties.attempt_id,
   });
   update(['beta', 'gamma', 'delta']);
   fireEvent.click(screen.getByRole('link'));
   expect(router.navigate).toHaveBeenLastCalledWith(
     '/compare/result?channels=beta,gamma,delta',
-    false,
+    undefined,
   );
   expect(events[2].properties.attempt_id).not.toBe(events[0].properties.attempt_id);
 });
@@ -142,7 +142,7 @@ it('UUID를 발급할 수 없어도 이동과 기존 시작 이벤트를 유지�
   });
   const link = screen.getByRole('link');
   fireEvent.click(link);
-  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, false);
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, undefined);
   expect(currentAttempt(client)).toBeUndefined();
   expect(events).toEqual([
     { name: 'channel_comparison_started', properties: { selected_channel_count: 3 } },

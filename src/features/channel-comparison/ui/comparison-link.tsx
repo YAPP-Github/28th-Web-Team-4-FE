@@ -70,7 +70,6 @@ export function ComparisonLink({
   return (
     <Link
       href={href}
-      prefetch={false}
       className={cn(
         isCompare ? standardButtonVariants(compareButton) : ctaButtonVariants(recommendButton),
         className,

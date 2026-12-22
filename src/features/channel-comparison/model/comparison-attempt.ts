@@ -30,7 +30,7 @@ type ComparisonAttempt = AttemptMetrics & {
   feedbackShown: boolean;
 };
 
-const VARIANT = 'skeleton';
+const VARIANT = 'route_prefetch';
 const attempts = new WeakMap<QueryClient, ComparisonAttempt>();
 
 export function currentAttempt(client: QueryClient) {

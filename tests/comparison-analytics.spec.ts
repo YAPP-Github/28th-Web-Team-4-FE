@@ -81,7 +81,7 @@ async function outcome(page: Page, terminal = rendered, offset = 0) {
   for (const event of batch) {
     expect(event.properties).toMatchObject({
       attempt_id: id,
-      variant: 'skeleton',
+      variant: 'route_prefetch',
       entry_point: batch[0].properties?.entry_point,
       duration_ms: expect.any(Number),
     });
