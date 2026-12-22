@@ -1,28 +1,33 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import { getChannelComparisonOptions } from '@/shared/api/generated/@tanstack/react-query.gen';
 import type { ChannelComparisonInput } from '@/features/channel-comparison/model/channel-comparison-query';
 
-export function channelComparisonQueryOptions({
-  channelIds,
-  onboardingId,
-}: ChannelComparisonInput) {
-  return {
-    ...getChannelComparisonOptions({
-      query: {
-        channelIds: [...channelIds],
-        ...(onboardingId === null ? {} : { onboardingId }),
-      },
-    }),
-    meta: { sessionScoped: true },
-  };
+export type ComparisonAuthScope = 'guest' | 'member';
+
+export function channelComparisonQueryOptions(
+  { channelIds, onboardingId }: ChannelComparisonInput,
+  authScope: ComparisonAuthScope | null,
+) {
+  const options = getChannelComparisonOptions({
+    query: {
+      channelIds: [...channelIds],
+      ...(onboardingId === null ? {} : { onboardingId }),
+    },
+  });
+  return queryOptions({
+    ...options,
+    queryKey: [{ ...options.queryKey[0], tags: [authScope ?? 'unknown'] }],
+    meta: { sessionScoped: authScope === 'member' },
+  });
 }
 
 export async function prefetchChannelComparison(
   client: QueryClient,
   input: ChannelComparisonInput,
+  authScope: ComparisonAuthScope,
 ) {
-  const options = channelComparisonQueryOptions(input);
+  const options = channelComparisonQueryOptions(input, authScope);
   const { queryFn } = options;
   if (typeof queryFn !== 'function') {
     return;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { clearGuestCache } from '@/features/auth/session';
+import { refreshSessionAfterLogin } from '@/features/auth/session';
 import {
   type SignupAgreements,
   type SignupIdentity,
@@ -48,7 +48,7 @@ export function useSignupTermsForm(signupDraft: SignupTermsDraft) {
     onSuccess: () => {
       const returnTo = signupDraft.returnTo;
       signupCompletedRef.current = true;
-      clearGuestCache(queryClient);
+      refreshSessionAfterLogin(queryClient);
       router.replace(returnTo);
     },
     onError: (error) => {

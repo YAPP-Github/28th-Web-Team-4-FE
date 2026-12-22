@@ -8,7 +8,7 @@ import Script from 'next/script';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
-import { clearGuestCache } from '@/features/auth/session';
+import { refreshSessionAfterLogin } from '@/features/auth/session';
 import { AuthForm } from '@/features/auth/auth-form';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { getApiErrorMessage } from '@/shared/api/api-error';
@@ -53,7 +53,7 @@ function ExistingAccountForm({
     try {
       await authenticateLocal(email, password);
       trackClientEvent('login', { method: 'email' });
-      clearGuestCache(queryClient);
+      refreshSessionAfterLogin(queryClient);
       router.replace(returnTo);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, '로그인 중 문제가 발생했습니다.'));

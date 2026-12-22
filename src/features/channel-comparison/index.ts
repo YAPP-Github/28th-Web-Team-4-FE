@@ -1,6 +1,7 @@
 export {
   channelComparisonQueryOptions,
   prefetchChannelComparison,
+  type ComparisonAuthScope,
 } from './api/channel-comparison-query-options';
 export {
   createChannelComparisonHref,

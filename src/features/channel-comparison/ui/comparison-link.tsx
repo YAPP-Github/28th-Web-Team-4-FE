@@ -7,7 +7,10 @@ import { Button } from '@/shared/ui/button';
 import { ctaButtonVariants } from '@/shared/ui/button/cta-button';
 import { standardButtonVariants } from '@/shared/ui/button/standard-button';
 import { cn } from '@/shared/ui/cn';
-import { prefetchChannelComparison } from '@/features/channel-comparison/api/channel-comparison-query-options';
+import {
+  prefetchChannelComparison,
+  type ComparisonAuthScope,
+} from '@/features/channel-comparison/api/channel-comparison-query-options';
 import type { ComparisonEntryPoint } from '@/features/channel-comparison/model/analytics';
 import {
   createChannelComparisonHref,
@@ -18,6 +21,7 @@ import { startComparisonAttempt } from '@/features/channel-comparison/model/comp
 import { useComparisonCancellation } from '@/features/channel-comparison/model/use-comparison-tracking';
 
 type ComparisonLinkProps = {
+  authScope: ComparisonAuthScope | null;
   channelIds: readonly string[];
   entryPoint: ComparisonEntryPoint;
   onboardingId?: string;
@@ -45,6 +49,7 @@ function ComparisonLinkContent({ children, label }: { children: ReactNode; label
 }
 
 export function ComparisonLink({
+  authScope,
   channelIds,
   entryPoint,
   onboardingId,
@@ -83,7 +88,9 @@ export function ComparisonLink({
       )}
       onNavigate={() => {
         startComparisonAttempt(client, input, entryPoint, performance.now());
-        void prefetchChannelComparison(client, input);
+        if (authScope !== null) {
+          void prefetchChannelComparison(client, input, authScope);
+        }
       }}
     >
       <ComparisonLinkContent label={label}>{children}</ComparisonLinkContent>

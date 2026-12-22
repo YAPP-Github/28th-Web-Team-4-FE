@@ -8,9 +8,8 @@ function removeSessionQueries(client: QueryClient) {
   client.removeQueries({ predicate: (query) => query.meta?.sessionScoped === true });
 }
 
-export function clearGuestCache(client: QueryClient) {
-  removeSessionQueries(client);
-  void client.invalidateQueries({ queryKey: authSessionQueryKey });
+export function refreshSessionAfterLogin(client: QueryClient) {
+  void client.resetQueries({ queryKey: authSessionQueryKey });
 }
 
 export function clearUserSession(client: QueryClient) {

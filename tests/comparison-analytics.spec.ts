@@ -482,7 +482,9 @@ for (const latency of [15_000, 31_000]) {
   });
 }
 
-test('같은 탭에서 로그인과 로그아웃 후 동일한 채널도 새 세션으로 조회한다', async ({ page }) => {
+test('같은 탭에서 로그인 시 회원 결과를 조회하고 로그아웃 시 게스트 캐시를 재사용한다', async ({
+  page,
+}) => {
   let authenticated = false;
   await page.route('**/api/auth/session', (route) =>
     route.fulfill({
@@ -506,6 +508,12 @@ test('같은 탭에서 로그인과 로그아웃 후 동일한 채널도 새 세
     return route.fulfill({ status: 204 });
   });
 
+  await page.route('**/api/v1/channel-comparisons?*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: { items: { audienceSummary: string }[] } };
+    body.data.items[0].audienceSummary = authenticated ? '회원 타깃' : '게스트 타깃';
+    await route.fulfill({ response, json: body });
+  });
   const requests = observeComparisons(page);
   const login = page.getByRole('link', { name: '로그인하기', exact: true }).first();
   const badge = page.getByText('적합도 90%', { exact: true });
@@ -521,6 +529,7 @@ test('같은 탭에서 로그인과 로그아웃 후 동일한 채널도 새 세
   await page.getByRole('button', { name: '로그인하기' }).click();
   await expect(badge).toBeVisible();
   await expect(login).toHaveCount(0);
+  await expect(page.getByText('회원 타깃').first()).toBeVisible();
   expect(requests).toHaveLength(2);
 
   await page.getByRole('button', { name: '계정 메뉴 열기' }).click();
@@ -533,5 +542,5 @@ test('같은 탭에서 로그인과 로그아웃 후 동일한 채널도 새 세
   await (await select(page, 'compare', false)).click();
   await expect(login).toBeVisible();
   await expect(badge).toHaveCount(0);
-  expect(requests).toHaveLength(3);
+  expect(requests).toHaveLength(2);
 });

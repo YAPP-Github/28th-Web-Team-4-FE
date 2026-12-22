@@ -9,7 +9,7 @@ import {
   channelComparisonQueryOptions,
   prefetchChannelComparison,
 } from '@/features/channel-comparison';
-import { clearGuestCache, clearUserSession } from '@/features/auth/session';
+import { clearUserSession } from '@/features/auth/session';
 
 import { useChannelComparison } from './use-channel-comparison';
 
@@ -94,10 +94,10 @@ describe('useChannelComparison', () => {
         return comparisonResponse(input.channelIds.map((id) => createComparisonItem(id)));
       }),
     );
-    const first = prefetchChannelComparison(client, input);
-    const second = prefetchChannelComparison(client, input);
+    const first = prefetchChannelComparison(client, input, 'guest');
+    const second = prefetchChannelComparison(client, input, 'guest');
     const wrapper = createWrapper(client);
-    const initial = renderHook(() => useChannelComparison(input), {
+    const initial = renderHook(() => useChannelComparison(input, 'guest'), {
       wrapper,
       reactStrictMode: true,
     });
@@ -107,8 +107,8 @@ describe('useChannelComparison', () => {
     await waitFor(() => expect(initial.result.current.isSuccess).toBe(true));
     initial.unmount();
 
-    await prefetchChannelComparison(client, input);
-    const revisit = renderHook(() => useChannelComparison(input), { wrapper });
+    await prefetchChannelComparison(client, input, 'guest');
+    const revisit = renderHook(() => useChannelComparison(input, 'guest'), { wrapper });
     expect(revisit.result.current.data?.map(({ id }) => id)).toEqual(input.channelIds);
     expect(revisit.result.current.isFetching).toBe(false);
     expect(requests).toHaveLength(1);
@@ -127,8 +127,8 @@ describe('useChannelComparison', () => {
           : comparisonResponse(input.channelIds.map((id) => createComparisonItem(id)));
       }),
     );
-    await prefetchChannelComparison(client, input);
-    const { result } = renderHook(() => useChannelComparison(input), {
+    await prefetchChannelComparison(client, input, 'guest');
+    const { result } = renderHook(() => useChannelComparison(input, 'guest'), {
       wrapper: createWrapper(client),
     });
     expect(result.current.isError).toBe(true);
@@ -140,38 +140,35 @@ describe('useChannelComparison', () => {
     expect(calls).toBe(2);
   });
 
-  it.each([clearGuestCache, clearUserSession])(
-    '세션 변경 시 비교 캐시와 진행 중인 요청만 정리한다 (%s)',
-    async (clearSession) => {
-      const client = createClient();
-      const cached = channelComparisonQueryOptions(input);
-      const active = { ...input, onboardingId: 'active' };
-      const pending = channelComparisonQueryOptions(active);
-      const started = createDeferred<AbortSignal>();
-      client.setQueryData(['public'], '목록');
-      server.use(
-        http.get(/\/api\/v1\/channel-comparisons$/, async ({ request }) => {
-          if (new URL(request.url).searchParams.has('onboardingId')) {
-            started.resolve(request.signal);
-            await new Promise<void>((resolve) =>
-              request.signal.addEventListener('abort', () => resolve()),
-            );
-          }
-          return comparisonResponse(input.channelIds.map((id) => createComparisonItem(id)));
-        }),
-      );
-      await client.prefetchQuery(cached);
-      const fetching = prefetchChannelComparison(client, active);
-      const signal = await started.promise;
-      expect(client.getQueryData(cached.queryKey)).toBeDefined();
-      clearSession(client);
-      await fetching;
-      expect(signal.aborted).toBe(true);
-      expect(client.getQueryState(cached.queryKey)).toBeUndefined();
-      expect(client.getQueryState(pending.queryKey)).toBeUndefined();
-      expect(client.getQueryData(['public'])).toBe('목록');
-    },
-  );
+  it('세션 종료 시 회원 비교 캐시와 진행 중인 요청만 정리한다', async () => {
+    const client = createClient();
+    const cached = channelComparisonQueryOptions(input, 'member');
+    const active = { ...input, onboardingId: 'active' };
+    const pending = channelComparisonQueryOptions(active, 'member');
+    const started = createDeferred<AbortSignal>();
+    client.setQueryData(['public'], '목록');
+    server.use(
+      http.get(/\/api\/v1\/channel-comparisons$/, async ({ request }) => {
+        if (new URL(request.url).searchParams.has('onboardingId')) {
+          started.resolve(request.signal);
+          await new Promise<void>((resolve) =>
+            request.signal.addEventListener('abort', () => resolve()),
+          );
+        }
+        return comparisonResponse(input.channelIds.map((id) => createComparisonItem(id)));
+      }),
+    );
+    await client.prefetchQuery(cached);
+    const fetching = prefetchChannelComparison(client, active, 'member');
+    const signal = await started.promise;
+    expect(client.getQueryData(cached.queryKey)).toBeDefined();
+    clearUserSession(client);
+    await fetching;
+    expect(signal.aborted).toBe(true);
+    expect(client.getQueryState(cached.queryKey)).toBeUndefined();
+    expect(client.getQueryState(pending.queryKey)).toBeUndefined();
+    expect(client.getQueryData(['public'])).toBe('목록');
+  });
 
   it('유효한 채널 ID와 선택적 onboardingId로 비교 결과를 조회한다', async () => {
     let requestedUrl: URL | undefined;
@@ -188,10 +185,13 @@ describe('useChannelComparison', () => {
 
     const { result } = renderHook(
       () =>
-        useChannelComparison({
-          channelIds: ['channel-a', 'channel-b'],
-          onboardingId: 'onboarding-87',
-        }),
+        useChannelComparison(
+          {
+            channelIds: ['channel-a', 'channel-b'],
+            onboardingId: 'onboarding-87',
+          },
+          'guest',
+        ),
       { wrapper: createWrapper() },
     );
 
@@ -217,10 +217,13 @@ describe('useChannelComparison', () => {
 
     const { result } = renderHook(
       () =>
-        useChannelComparison({
-          channelIds: ['channel-a', 'channel-b'],
-          onboardingId: null,
-        }),
+        useChannelComparison(
+          {
+            channelIds: ['channel-a', 'channel-b'],
+            onboardingId: null,
+          },
+          'guest',
+        ),
       { wrapper: createWrapper() },
     );
 
@@ -237,10 +240,13 @@ describe('useChannelComparison', () => {
 
     const { result } = renderHook(
       () =>
-        useChannelComparison({
-          channelIds: ['channel-a', 'channel-b'],
-          onboardingId: null,
-        }),
+        useChannelComparison(
+          {
+            channelIds: ['channel-a', 'channel-b'],
+            onboardingId: null,
+          },
+          'guest',
+        ),
       { wrapper: createWrapper() },
     );
 
@@ -268,10 +274,13 @@ describe('useChannelComparison', () => {
       channelIds: ['channel-a', 'channel-b'],
       onboardingId: null,
     };
-    const { result, rerender } = renderHook((props: HookProps) => useChannelComparison(props), {
-      initialProps,
-      wrapper: createWrapper(),
-    });
+    const { result, rerender } = renderHook(
+      (props: HookProps) => useChannelComparison(props, 'guest'),
+      {
+        initialProps,
+        wrapper: createWrapper(),
+      },
+    );
 
     await waitFor(() =>
       expect(result.current.data?.map(({ id }) => id)).toEqual(['channel-a', 'channel-b']),
@@ -290,5 +299,38 @@ describe('useChannelComparison', () => {
       expect(result.current.data?.map(({ id }) => id)).toEqual(['channel-a', 'channel-c']),
     );
     expect(result.current.isPlaceholderData).toBe(false);
+  });
+
+  it('인증 상태 변경 중에는 다른 상태의 데이터를 표시하지 않고 새로 조회한다', async () => {
+    const gate = createDeferred<void>();
+    let requests = 0;
+    server.use(
+      http.get(/\/api\/v1\/channel-comparisons$/, async () => {
+        requests += 1;
+        const name = requests === 1 ? '게스트' : '회원';
+        if (requests === 2) {
+          await gate.promise;
+        }
+        return comparisonResponse([createComparisonItem('a', { channelName: name })]);
+      }),
+    );
+    const { result, rerender } = renderHook(
+      ({ scope }: { scope: 'guest' | 'member' | null }) => useChannelComparison(input, scope),
+      { initialProps: { scope: null as 'guest' | 'member' | null }, wrapper: createWrapper() },
+    );
+    expect(requests).toBe(0);
+    rerender({ scope: 'guest' });
+    await waitFor(() => expect(result.current.data?.[0].name).toBe('게스트'));
+    rerender({ scope: null });
+    expect(result.current.data).toBeUndefined();
+    rerender({ scope: 'member' });
+    await waitFor(() => expect(requests).toBe(2));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPlaceholderData).toBe(false);
+    gate.resolve();
+    await waitFor(() => expect(result.current.data?.[0].name).toBe('회원'));
+    rerender({ scope: 'guest' });
+    await waitFor(() => expect(result.current.data?.[0].name).toBe('게스트'));
+    expect(requests).toBe(2);
   });
 });

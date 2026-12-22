@@ -54,6 +54,7 @@ function setup(selection = ids, onboardingId?: string) {
     <StrictMode>
       <QueryClientProvider client={client}>
         <ComparisonLink
+          authScope="guest"
           channelIds={channelIds}
           entryPoint={currentId ? 'recommend' : 'compare'}
           onboardingId={currentId}
@@ -101,10 +102,13 @@ it('실제 이동 직전에 최신 링크와 같은 선택 순서 및 온보딩 
   );
   expect(prefetch).not.toHaveBeenCalled();
   fireEvent.click(link);
-  const { queryKey } = channelComparisonQueryOptions({
-    channelIds: ['gamma', 'beta', 'alpha'],
-    onboardingId: 'member',
-  });
+  const { queryKey } = channelComparisonQueryOptions(
+    {
+      channelIds: ['gamma', 'beta', 'alpha'],
+      onboardingId: 'member',
+    },
+    'guest',
+  );
   expect(prefetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ queryKey }));
   expect(prefetch).toHaveBeenCalledBefore(router.navigate);
 });

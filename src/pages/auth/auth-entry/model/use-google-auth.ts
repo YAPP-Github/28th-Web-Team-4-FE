@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { clearGuestCache } from '@/features/auth/session';
+import { refreshSessionAfterLogin } from '@/features/auth/session';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { useSignupDraftStore } from '@/features/auth/signup-flow';
 import { authenticateGoogle } from '@/pages/auth/auth-entry/api/authenticate-google';
@@ -33,7 +33,7 @@ export function useGoogleAuth({ returnTo = '/' }: { returnTo?: string } = {}) {
 
       if (resolution.type === 'login') {
         trackClientEvent('login', { method: 'google' });
-        clearGuestCache(queryClient);
+        refreshSessionAfterLogin(queryClient);
         router.replace(returnTo);
         return;
       }

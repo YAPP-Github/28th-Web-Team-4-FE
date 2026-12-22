@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { clearGuestCache } from '@/features/auth/session';
+import { refreshSessionAfterLogin } from '@/features/auth/session';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { getApiErrorMessage } from '@/shared/api/api-error';
 import { linkGoogleAccount } from '@/pages/auth/auth-entry/api/link-google-account';
@@ -139,7 +139,7 @@ export function useGoogleAuthFlow({ onDeferLink, returnTo = '/' }: UseGoogleAuth
       await linkGoogleAccount(googleLinkRequest.idToken);
       trackClientEvent('login', { method: 'google' });
       markGoogleLinkFeedbackPending();
-      clearGuestCache(queryClient);
+      refreshSessionAfterLogin(queryClient);
       router.replace(returnTo);
     } catch (error) {
       setGoogleLinkError(getApiErrorMessage(error, 'Google 계정을 연결하지 못했습니다.'));
