@@ -1327,6 +1327,63 @@ describe('ComparePage', () => {
     }
   });
 
+  it.each([
+    ['EDUCATION', '교육'],
+    ['TRAVEL_ACCOMMODATION', '여행·숙박'],
+    ['SHOPPING_COMMERCE', '쇼핑·커머스'],
+  ])('온보딩 비교 안내를 열 때만 비교 기준 업종(%s)을 조회한다', async (category, label) => {
+    const user = userEvent.setup();
+    const requests: URL[] = [];
+    server.use(
+      http.get('http://localhost/api/v1/channels/:id', ({ request }) => {
+        requests.push(new URL(request.url));
+        return HttpResponse.json({ success: true, data: { recommendationBasis: { category } } });
+      }),
+    );
+    renderCompareResultPage('?channels=channel-naver,channel-kakao&onboardingId=onboarding-87');
+    const trigger = await screen.findByRole('button', { name: '비교 수치 기준 안내' });
+    expect(requests).toHaveLength(0);
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: '비교 수치 기준 안내' });
+    await waitFor(() => expect(dialog).toHaveTextContent(`업종(${label}) 평균 기준이에요.`));
+    expect(requests).toHaveLength(1);
+    expect(requests[0].pathname).toBe('/api/v1/channels/channel-naver');
+    expect(requests[0].searchParams.get('onboardingId')).toBe('onboarding-87');
+  });
+
+  it.each(['missing', 'error'])(
+    '업종을 확인하지 못해도 일반 안내와 비교 결과를 유지한다 (%s)',
+    async (scenario) => {
+      const user = userEvent.setup();
+      const detail = vi.fn<() => Response>(() =>
+        scenario === 'missing'
+          ? HttpResponse.json({ success: true, data: { recommendationBasis: null } })
+          : new HttpResponse(null, { status: 500 }),
+      );
+      server.use(http.get('http://localhost/api/v1/channels/:id', detail));
+      renderCompareResultPage('?channels=channel-naver,channel-kakao&onboardingId=onboarding-87');
+      await user.click(await screen.findByRole('button', { name: '비교 수치 기준 안내' }));
+      await waitFor(() => expect(detail).toHaveBeenCalledOnce());
+      const dialog = await screen.findByRole('dialog', { name: '비교 수치 기준 안내' });
+      expect(dialog).not.toHaveTextContent('업종');
+      expect(dialog).toHaveTextContent('실제 성과는 소재 · 예산에 따라 달라질 수 있어요.');
+      expect(screen.getByRole('region', { name: '채널별 CPC와 CPM' })).toBeVisible();
+    },
+  );
+
+  it.each([
+    [
+      '',
+      '한 달, 예산 100만 원 기준으로 예상 클릭 수와 노출 수를 산출했어요. 온보딩을 완료하면 더 정확한 예상 수치를 확인할 수 있어요.',
+    ],
+    ['&onboardingId=onboarding-87', '입력하신 예산 기준으로 예상 클릭 수와 노출 수를 산출했어요.'],
+  ])('비교 요청에 맞는 예산 산출 기준을 표시한다 (%s)', async (query, description) => {
+    const user = userEvent.setup();
+    renderCompareResultPage(`?channels=channel-naver,channel-kakao${query}`);
+    await user.click(await screen.findByRole('button', { name: '예상 수치 계산 안내' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent(description);
+  });
+
   it('비로그인 사용자는 맞춤 비교 구간 대신 로그인 안내를 보여준다', async () => {
     renderCompareResultPage('?channels=channel-naver,channel-kakao', undefined, {
       authenticated: false,

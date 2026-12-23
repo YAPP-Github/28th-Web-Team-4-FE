@@ -46,7 +46,7 @@ describe('CompareResultSubHeader', () => {
     await user.click(trigger);
 
     expect(await screen.findByRole('dialog', { name: '비교 수치 기준 안내' })).toHaveTextContent(
-      '수치는 업종(쇼핑 · 커머스) 평균 기준이며 실제 성과는 소재 · 예산에 따라 달라질 수 있습니다.',
+      '실제 성과는 소재 · 예산에 따라 달라질 수 있어요.',
     );
 
     await user.keyboard('{Escape}');
@@ -62,7 +62,7 @@ describe('CompareResultSubHeader', () => {
     await user.hover(screen.getByRole('button', { name: '비교 수치 기준 안내' }));
 
     expect(await screen.findByRole('dialog', { name: '비교 수치 기준 안내' })).toHaveTextContent(
-      '수치는 업종(쇼핑 · 커머스) 평균 기준이며 실제 성과는 소재 · 예산에 따라 달라질 수 있습니다.',
+      '실제 성과는 소재 · 예산에 따라 달라질 수 있어요.',
     );
   });
 });
