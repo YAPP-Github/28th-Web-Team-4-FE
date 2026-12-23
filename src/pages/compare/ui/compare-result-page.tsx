@@ -53,11 +53,16 @@ function CompareResultWithQuery({
   setChannelIds,
 }: CompareResultWithQueryProps): JSX.Element {
   const router = useRouter();
-  const { data: authSession } = useAuthSession();
-  const comparisonQuery = useChannelComparison({
-    channelIds,
-    onboardingId,
-  });
+  const sessionQuery = useAuthSession();
+  const authSession = sessionQuery.data;
+  const authScope = authSession && (authSession.authenticated ? 'member' : 'guest');
+  const comparisonQuery = useChannelComparison(
+    {
+      channelIds,
+      onboardingId,
+    },
+    authScope ?? null,
+  );
 
   const displayedChannels = comparisonQuery.data?.filter(({ id }) => channelIds.includes(id)) ?? [];
   useComparisonResultTracking({
@@ -79,7 +84,16 @@ function CompareResultWithQuery({
     void setChannelIds([...channelIds, channelId]);
   };
 
-  if (comparisonQuery.isPending) {
+  if (sessionQuery.isError && !authSession) {
+    return (
+      <CompareResultErrorState
+        onRetry={() => void sessionQuery.refetch()}
+        onReselectChannels={() => router.push('/compare')}
+      />
+    );
+  }
+
+  if (!authSession || comparisonQuery.isPending) {
     return <CompareResultSkeleton />;
   }
 

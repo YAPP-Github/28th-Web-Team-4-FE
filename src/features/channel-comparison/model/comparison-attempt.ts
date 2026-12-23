@@ -13,11 +13,7 @@ import {
   type ComparisonEntryPoint,
   type ComparisonFailureReason,
 } from './analytics';
-
-export type ChannelComparisonInput = {
-  channelIds: readonly string[];
-  onboardingId: string | null;
-};
+import type { ChannelComparisonInput } from './channel-comparison-query';
 
 function comparisonTarget({ channelIds, onboardingId }: ChannelComparisonInput) {
   return JSON.stringify([channelIds, onboardingId]);
@@ -30,7 +26,7 @@ type ComparisonAttempt = AttemptMetrics & {
   feedbackShown: boolean;
 };
 
-const VARIANT = 'skeleton';
+const VARIANT = 'after';
 const attempts = new WeakMap<QueryClient, ComparisonAttempt>();
 
 export function currentAttempt(client: QueryClient) {

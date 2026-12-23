@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type Link from 'next/link';
 import { configureAnalyticsCapture } from '@/shared/lib/analytics/capture';
+import { channelComparisonQueryOptions } from '@/features/channel-comparison/api/channel-comparison-query-options';
 import { currentAttempt } from '@/features/channel-comparison/model/comparison-attempt';
 import { ComparisonLink } from './comparison-link';
 
@@ -44,21 +45,34 @@ vi.mock('next/link', () => ({
 
 const ids = ['alpha', 'beta', 'gamma'];
 const href = '/compare/result?channels=alpha,beta,gamma';
-function setup(selection = ids) {
+function setup(selection = ids, onboardingId?: string) {
   const client = new QueryClient();
+  const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue(undefined);
   const events: { name: string; properties: Record<string, unknown> }[] = [];
   configureAnalyticsCapture(client, (event) => events.push(event));
-  const view = (channelIds: string[]) => (
+  const view = (channelIds: string[], currentId = onboardingId) => (
     <StrictMode>
       <QueryClientProvider client={client}>
-        <ComparisonLink channelIds={channelIds} entryPoint="compare" label="비교하기">
+        <ComparisonLink
+          authScope="guest"
+          channelIds={channelIds}
+          entryPoint={currentId ? 'recommend' : 'compare'}
+          onboardingId={currentId}
+          label="비교하기"
+        >
           비교하기
         </ComparisonLink>
       </QueryClientProvider>
     </StrictMode>
   );
   const { rerender, unmount } = render(view(selection));
-  return { client, events, unmount, update: (next = ids) => rerender(view(next)) };
+  return {
+    client,
+    prefetch,
+    events,
+    unmount,
+    update: (next = ids, currentId?: string) => rerender(view(next, currentId)),
+  };
 }
 
 afterEach(() => {
@@ -68,13 +82,35 @@ afterEach(() => {
 });
 
 it('3개 미만이거나 중복된 선택에는 링크를 노출하지 않는다', () => {
-  const { update, events } = setup([]);
+  const { update, events, prefetch } = setup([]);
   for (const next of [[], ['a'], ['a', 'b'], ['a', 'b', 'a']]) {
     update(next);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByRole('button')).toBeDisabled();
   }
   expect(events).toHaveLength(0);
+  expect(prefetch).not.toHaveBeenCalled();
+});
+
+it('실제 이동 직전에 최신 링크와 같은 선택 순서 및 온보딩 ID로 조회를 시작한다', () => {
+  const { update, prefetch } = setup(ids, 'guest');
+  update(['gamma', '', 'beta', 'gamma', 'alpha'], 'member');
+  const link = screen.getByRole('link');
+  expect(link).toHaveAttribute(
+    'href',
+    '/compare/result?channels=gamma,beta,alpha&onboardingId=member',
+  );
+  expect(prefetch).not.toHaveBeenCalled();
+  fireEvent.click(link);
+  const { queryKey } = channelComparisonQueryOptions(
+    {
+      channelIds: ['gamma', 'beta', 'alpha'],
+      onboardingId: 'member',
+    },
+    'guest',
+  );
+  expect(prefetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ queryKey }));
+  expect(prefetch).toHaveBeenCalledBefore(router.navigate);
 });
 
 it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', () => {
@@ -85,7 +121,7 @@ it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', ()
   expect(link).toHaveAccessibleName('비교 결과로 이동 중...');
   expect(screen.getByText('비교 결과로 이동 중...')).toHaveAttribute('aria-busy', 'true');
   expect(link).toHaveAttribute('href', href);
-  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, false);
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, undefined);
   expect(events.map((e) => e.name)).toEqual(['channel_comparison_started']);
   router.pending = false;
   act(() => {
@@ -95,14 +131,14 @@ it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', ()
   expect(screen.getByRole('button')).toBeDisabled();
   expect(events[1].properties).toMatchObject({
     failure_reason: 'cancelled',
-    variant: 'skeleton',
+    variant: 'after',
     attempt_id: events[0].properties.attempt_id,
   });
   update(['beta', 'gamma', 'delta']);
   fireEvent.click(screen.getByRole('link'));
   expect(router.navigate).toHaveBeenLastCalledWith(
     '/compare/result?channels=beta,gamma,delta',
-    false,
+    undefined,
   );
   expect(events[2].properties.attempt_id).not.toBe(events[0].properties.attempt_id);
 });
@@ -142,7 +178,7 @@ it('UUID를 발급할 수 없어도 이동과 기존 시작 이벤트를 유지�
   });
   const link = screen.getByRole('link');
   fireEvent.click(link);
-  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, false);
+  expect(router.navigate).toHaveBeenCalledExactlyOnceWith(href, undefined);
   expect(currentAttempt(client)).toBeUndefined();
   expect(events).toEqual([
     { name: 'channel_comparison_started', properties: { selected_channel_count: 3 } },

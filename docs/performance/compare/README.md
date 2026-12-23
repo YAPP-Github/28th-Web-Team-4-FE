@@ -61,10 +61,14 @@ node --run perf:compare:validate -- comparison-results/<실행-폴더>
 node --run perf:compare:before
 node --run perf:compare:after -- --stage feedback
 node --run perf:compare:after -- --stage skeleton --smoke
+node --run perf:compare:after -- --stage route_prefetch --smoke
+node --run perf:compare:after -- --stage after --smoke
 node --run perf:compare:after
 ```
 
 각 실행은 해당 단계의 체크아웃을 사용한다. `feedback` 단계는 `Link`의 자동 prefetch를 끄고 대기 표시를 측정한다. `skeleton` 단계는 같은 링크 설정에서 라우트와 최초 조회에 동일한 스켈레톤을 표시한다. `feedbackMs`는 링크 대기 표시를 포함한 첫 반응이므로, 스켈레톤 노출과 채널 변경 중 기존 결과 유지는 `node --run test:e2e:comparison-analytics`로 확인한다. 버튼과 링크를 모두 지원하는 동일한 측정기로 기준값을 다시 수집한다. 별도 앱 경로는 `--app`, 새 출력 경로는 `--out`으로 지정한다. `node --run perf:compare:production:before`와 `node --run perf:compare:production:after`는 실제 **https://chaeso-zip.com/compare**에 접속한다. 정식 운영 실행은 Actions에서 한 번만 수행한다.
+
+`route_prefetch` 단계는 세 번째 채널을 선택하면 활성화되는 `Link`의 자동 prefetch를 사용한다. `after` 단계는 같은 링크의 `onNavigate`에서 비교 조회도 시작한다. 각 단계의 체크아웃에서 측정한 뒤 결과 폴더별로 검증한다. `raw.json`에서 최초 방문의 RSC·JS 요청 시점과 `apiStartMs`, `routeEnteredMs`를 비교한다. 정상 최초 방문은 비교 API 1회, 같은 세션의 60초 이내 재방문은 0회가 기대값이다.
 
 ## 측정 규칙과 해석
 

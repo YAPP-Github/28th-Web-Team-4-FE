@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
-import { authSessionQueryKey } from '@/features/auth/session/model/auth-session-query';
+import { clearUserSession } from '@/features/auth/session';
 import type {
   ApiResponseUserProfileResponse,
   UserProfileResponse,
@@ -45,7 +45,7 @@ export function useMyProfile({ enabled = true }: UseMyProfileOptions = {}) {
       return;
     }
 
-    queryClient.setQueryData(authSessionQueryKey, { authenticated: false });
+    clearUserSession(queryClient);
     router.refresh();
   }, [enabled, profileQuery.error, queryClient, router]);
 

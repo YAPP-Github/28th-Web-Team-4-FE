@@ -3,6 +3,11 @@ import { createSerializer, parseAsArrayOf, parseAsString } from 'nuqs/server';
 const MAX_COMPARISON_CHANNELS = 3;
 const MIN_COMPARISON_CHANNELS = 2;
 
+export type ChannelComparisonInput = {
+  channelIds: readonly string[];
+  onboardingId: string | null;
+};
+
 type ChannelComparisonHrefOptions = {
   onboardingId?: string;
 };

@@ -9,6 +9,7 @@ import { useReducedMotion } from 'motion/react';
 
 import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
 import { ComparisonLink } from '@/features/channel-comparison';
+import { useAuthSession } from '@/features/auth/session';
 import { ChannelDetailContentSkeleton, openChannelDetailModal } from '@/features/channel-detail';
 import { useRecommendations } from '@/pages/recommend-result/api/use-recommendations';
 import {
@@ -66,6 +67,8 @@ export function RecommendResultPage({
   analyticsSource,
   analyticsViewKey,
 }: RecommendResultPageProps): JSX.Element {
+  const { data: session } = useAuthSession();
+  const authScope = session && (session.authenticated ? 'member' : 'guest');
   const shouldReduceMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const visibleRef = useVisibleContent(
@@ -153,6 +156,7 @@ export function RecommendResultPage({
             onToggleSelection={handleToggleSelection}
           />
           <ComparisonLink
+            authScope={authScope ?? null}
             entryPoint="recommend"
             channelIds={selectedChannelIds}
             onboardingId={onboardingId}

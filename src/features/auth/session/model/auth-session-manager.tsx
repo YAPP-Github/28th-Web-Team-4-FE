@@ -5,9 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
 import { logoutAuthSession, refreshAuthSession } from '@/features/auth/session/api/auth-session';
-import { userQueryKey } from '@/shared/lib/query-keys';
 
 import { authSessionQueryKey, authSessionQueryOptions } from './auth-session-query';
+import { clearUserSession } from './session-cache';
 
 const REFRESH_EARLY_MS = 30_000;
 const LOGOUT_DEADLINE_MS = 5_000;
@@ -33,8 +33,7 @@ export function AuthSessionManager(): JSX.Element | null {
         window.clearTimeout(logoutTimeout);
       }
 
-      queryClient.setQueryData(authSessionQueryKey, { authenticated: false });
-      queryClient.removeQueries({ queryKey: userQueryKey });
+      clearUserSession(queryClient);
       router.replace('/login');
       router.refresh();
     },

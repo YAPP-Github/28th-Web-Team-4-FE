@@ -7,15 +7,21 @@ import { Button } from '@/shared/ui/button';
 import { ctaButtonVariants } from '@/shared/ui/button/cta-button';
 import { standardButtonVariants } from '@/shared/ui/button/standard-button';
 import { cn } from '@/shared/ui/cn';
+import {
+  prefetchChannelComparison,
+  type ComparisonAuthScope,
+} from '@/features/channel-comparison/api/channel-comparison-query-options';
 import type { ComparisonEntryPoint } from '@/features/channel-comparison/model/analytics';
 import {
   createChannelComparisonHref,
   isComparisonSelectionComplete,
+  normalizeComparisonChannelIds,
 } from '@/features/channel-comparison/model/channel-comparison-query';
 import { startComparisonAttempt } from '@/features/channel-comparison/model/comparison-attempt';
 import { useComparisonCancellation } from '@/features/channel-comparison/model/use-comparison-tracking';
 
 type ComparisonLinkProps = {
+  authScope: ComparisonAuthScope | null;
   channelIds: readonly string[];
   entryPoint: ComparisonEntryPoint;
   onboardingId?: string;
@@ -43,6 +49,7 @@ function ComparisonLinkContent({ children, label }: { children: ReactNode; label
 }
 
 export function ComparisonLink({
+  authScope,
   channelIds,
   entryPoint,
   onboardingId,
@@ -66,23 +73,24 @@ export function ComparisonLink({
     );
   }
 
-  const href = createChannelComparisonHref(channelIds, { onboardingId });
+  const input = {
+    channelIds: normalizeComparisonChannelIds(channelIds),
+    onboardingId: onboardingId ?? null,
+  };
+  const href = createChannelComparisonHref(input.channelIds, { onboardingId });
   return (
     <Link
       href={href}
-      prefetch={false}
       className={cn(
         isCompare ? standardButtonVariants(compareButton) : ctaButtonVariants(recommendButton),
         className,
         'has-[[data-pending=true]]:cursor-wait',
       )}
       onNavigate={() => {
-        startComparisonAttempt(
-          client,
-          { channelIds, onboardingId: onboardingId ?? null },
-          entryPoint,
-          performance.now(),
-        );
+        startComparisonAttempt(client, input, entryPoint, performance.now());
+        if (authScope !== null) {
+          void prefetchChannelComparison(client, input, authScope);
+        }
       }}
     >
       <ComparisonLinkContent label={label}>{children}</ComparisonLinkContent>
