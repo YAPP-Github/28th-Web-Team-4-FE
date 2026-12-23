@@ -1,1 +1,2 @@
 export const CHANNEL_SELECTION_LIMIT = 3;
+export const CHANNEL_SELECTION_LIMIT_MESSAGE = `채널 비교는 최대 ${CHANNEL_SELECTION_LIMIT}개까지 선택 가능해요.`;

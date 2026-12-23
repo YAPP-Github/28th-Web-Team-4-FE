@@ -93,6 +93,19 @@ describe('useChannelSelection', () => {
     expect(result.current.selectedIds).toEqual(['channel-c', 'channel-a']);
   });
 
+  it('기본 실행은 세 개가 필요하며 네 번째 선택은 공통 문구로 안내한다', () => {
+    const { result } = renderHook(() => useChannelSelection());
+    act(() => result.current.setSelectedChannels(CHANNELS.slice(0, 2)));
+    expect(result.current.canSubmit).toBe(false);
+    act(() => result.current.toggleChannel(CHANNELS[2]));
+    expect(result.current.canSubmit).toBe(true);
+    act(() => result.current.toggleChannel(CHANNELS[3]));
+    expect(result.current.selectedCount).toBe(3);
+    expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지 선택 가능해요.', {
+      id: 'channel-selection-limit',
+    });
+  });
+
   it('세 개를 선택한 뒤 네 번째 채널을 추가하지 않고 경고한다', () => {
     const { result } = renderHook(() =>
       useChannelSelection({

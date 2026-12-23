@@ -8,6 +8,7 @@ import NumberFlow from '@number-flow/react';
 import { useReducedMotion } from 'motion/react';
 
 import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
+import { CHANNEL_SELECTION_LIMIT_MESSAGE } from '@/features/channel-selection';
 import { ComparisonLink } from '@/features/channel-comparison';
 import { useAuthSession } from '@/features/auth/session';
 import { ChannelDetailContentSkeleton, openChannelDetailModal } from '@/features/channel-detail';
@@ -111,7 +112,7 @@ export function RecommendResultPage({
       }
     }
     if (change.result === 'max-reached') {
-      showWarningToast('비교 목록은 최대 3개까지 선택할 수 있어요.', {
+      showWarningToast(CHANNEL_SELECTION_LIMIT_MESSAGE, {
         id: COMPARISON_LIMIT_TOAST_ID,
       });
       return;
