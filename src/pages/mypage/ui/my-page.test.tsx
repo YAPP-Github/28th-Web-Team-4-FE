@@ -522,6 +522,38 @@ describe('MyPage', () => {
     );
   });
 
+  it('requires an age range before saving and allows saving after reselection', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockReset()
+      .mockResolvedValueOnce(createProfileResponse())
+      .mockResolvedValueOnce(createOnboardingTagResponse());
+    renderMyPage(true, {
+      adsCondition: {
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: '수정하기' }));
+    const dialog = await screen.findByRole('dialog', { name: '내 광고 조건' });
+    await user.click(within(dialog).getByRole('combobox', { name: '주요 연령대' }));
+    await user.click(await screen.findByRole('option', { name: /30대/ }));
+    await user.click(screen.getByRole('option', { name: /40대/ }));
+    expect(within(dialog).getByRole('button', { name: '저장하기' })).toBeDisabled();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('주요 연령대를 선택해 주세요');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('option', { name: /20대/ }));
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: '저장하기' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        body: expect.stringContaining('"targetAgeBands":["AGE_20S"]'),
+      }),
+    );
+  });
+
   it('opens the web ad goal dropdown with the Figma options', async () => {
     const user = userEvent.setup();
     renderMyPage(true, {

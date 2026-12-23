@@ -75,6 +75,10 @@ type MyAdsConditionEditModalProps = {
   onStartOver: () => void;
 };
 
+type MyAdsConditionFormValues = Omit<MyAdsConditionEditValues, 'ageRange'> & {
+  ageRange: AgeRangeId[];
+};
+
 export function createMyAdsConditionEditValues(tags: readonly string[]): MyAdsConditionEditValues {
   const normalizedTags = tags.map((tag) => tag.replace(/^#/, ''));
   const budgetTag = normalizedTags.find((tag) => tag.includes('만 원'));
@@ -116,18 +120,22 @@ export function MyAdsConditionEditModal({
   onSave,
   onStartOver,
 }: MyAdsConditionEditModalProps): JSX.Element {
-  const [values, setValues] = useState(initialValues);
+  const [values, setValues] = useState<MyAdsConditionFormValues>(() => ({
+    ...initialValues,
+    ageRange: getAgeRangeValues(initialValues.ageRange),
+  }));
   const queryClient = useQueryClient();
   const updateMutation = useUpdateMyOnboardingTag();
 
   const handleSave = (): void => {
-    if (updateMutation.isPending) {
+    if (updateMutation.isPending || values.ageRange.length === 0) {
       return;
     }
 
+    const saveValues = { ...values, ageRange: formatAgeRangeValues(values.ageRange) };
     updateMutation.reset();
     updateMutation.mutate(
-      { body: createUpdateOnboardingTagRequest(values) },
+      { body: createUpdateOnboardingTagRequest(saveValues) },
       {
         onSuccess: ({ data: updatedTag }) => {
           queryClient.setQueryData<ApiResponseMyOnboardingTagResponse>(
@@ -135,15 +143,15 @@ export function MyAdsConditionEditModal({
             (currentResponse) =>
               currentResponse ? { ...currentResponse, data: updatedTag } : currentResponse,
           );
-          onSave(values);
+          onSave(saveValues);
         },
       },
     );
   };
 
-  const updateValue = <Key extends keyof MyAdsConditionEditValues>(
+  const updateValue = <Key extends keyof MyAdsConditionFormValues>(
     key: Key,
-    value: MyAdsConditionEditValues[Key],
+    value: MyAdsConditionFormValues[Key],
   ): void => {
     setValues((currentValues) => ({ ...currentValues, [key]: value }));
   };
@@ -246,7 +254,7 @@ export function MyAdsConditionEditModal({
             size="m"
             className="h-12 flex-1"
             type="button"
-            disabled={updateMutation.isPending}
+            disabled={updateMutation.isPending || values.ageRange.length === 0}
             onClick={handleSave}
           >
             {updateMutation.isPending ? '저장 중...' : '저장하기'}
@@ -263,10 +271,10 @@ function AgeRangeField({
   onValueChange,
 }: {
   label: string;
-  value: string;
-  onValueChange: (value: string) => void;
+  value: AgeRangeId[];
+  onValueChange: (value: AgeRangeId[]) => void;
 }): JSX.Element {
-  const selectedValues = getAgeRangeValues(value);
+  const selectedValues = value;
   const options = AGE_RANGE_OPTION_LIST.map((option) => ({
     ...option,
     disabled: isAgeRangeOptionDisabled(option.value, selectedValues),
@@ -280,7 +288,7 @@ function AgeRangeField({
       <Select
         options={options}
         value={selectedValues}
-        onValueChange={(nextValues) => onValueChange(formatAgeRangeValues(nextValues))}
+        onValueChange={onValueChange}
         placeholder="선택해 주세요"
         triggerAriaLabel={label}
         renderValue={formatAgeRangeValues}
@@ -288,6 +296,11 @@ function AgeRangeField({
         listClassName="!py-0"
         optionClassName="!h-[42px] !min-h-0 !py-010 border-b border-outline-default last:border-b-0"
       />
+      {selectedValues.length === 0 ? (
+        <Text variant="body-sm" className="text-sys-error-default" role="alert">
+          주요 연령대를 선택해 주세요.
+        </Text>
+      ) : null}
     </Stack>
   );
 }
