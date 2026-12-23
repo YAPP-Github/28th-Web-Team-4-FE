@@ -24,6 +24,7 @@ import type {
 import {
   buildRecommendOnboardingAnswer,
   getRecommendOnboardingAnswerLabel,
+  isRecommendOnboardingStepComplete,
 } from '@/features/ad-onboarding/model/recommend-onboarding-rules';
 import { useRecommendOnboardingForm } from '@/features/ad-onboarding/model/use-recommend-onboarding-form';
 import { useRecommendOnboardingScroll } from '@/features/ad-onboarding/lib/use-recommend-onboarding-scroll';
@@ -150,9 +151,28 @@ export function RecommendOnboardingFlow({
           scrollToActiveStep();
         }}
         onAdvance={() => {
+          const draft = form.getValues();
+          const stepId = RECOMMEND_ONBOARDING_STEP_ID_LIST[currentStep];
+          if (!stepId || !isRecommendOnboardingStepComplete(stepId, draft)) {
+            return;
+          }
+          if (currentStep >= LAST_RECOMMEND_ONBOARDING_STEP_INDEX) {
+            const incompleteIndex = RECOMMEND_ONBOARDING_STEP_ID_LIST.findIndex(
+              (id) => !isRecommendOnboardingStepComplete(id, draft),
+            );
+            if (incompleteIndex !== -1) {
+              flushSync(() => {
+                setFurthestStep(LAST_RECOMMEND_ONBOARDING_STEP_INDEX);
+                setEditSession({ kind: 'standard', stepIndex: incompleteIndex });
+                onStepChange(incompleteIndex);
+              });
+              scrollToActiveStep();
+              return;
+            }
+          }
           if (
             currentStep >= LAST_RECOMMEND_ONBOARDING_STEP_INDEX &&
-            onComplete(buildRecommendOnboardingAnswer(form.getValues())) === false
+            onComplete(buildRecommendOnboardingAnswer(draft)) === false
           ) {
             return;
           }
@@ -307,6 +327,7 @@ function RecommendOnboardingFlowContent({
                 className={ACTIVE_STEP_CLASS_NAME}
               >
                 <RecommendOnboardingStepContent
+                  key={currentStepId}
                   stepId={currentStepId}
                   actionLabel="다음"
                   onAction={onAdvance}
@@ -358,6 +379,7 @@ function RecommendOnboardingFlowContent({
         className={ACTIVE_STEP_CLASS_NAME}
       >
         <RecommendOnboardingStepContent
+          key={currentStepId}
           stepId={currentStepId}
           actionLabel="다음"
           onAction={onAdvance}
