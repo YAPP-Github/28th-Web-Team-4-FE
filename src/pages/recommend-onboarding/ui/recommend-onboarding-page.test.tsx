@@ -86,6 +86,18 @@ function getServiceTypeEditButton(): HTMLElement {
 }
 
 describe('RecommendOnboardingPage', () => {
+  it('집행 기간을 선택해야 다음 단계로 진행한다', async () => {
+    const user = userEvent.setup();
+    renderRecommendOnboardingPage();
+    await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('광고를 며칠 동안 진행하고 싶으신가요?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+    await user.click(screen.getByText('1개월 (22~31일)'));
+    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('이전에 광고를 해 보신 적이 있나요?')).toBeInTheDocument();
+  });
   beforeEach(() => {
     sessionStorage.clear();
     pushMock.mockReset();
