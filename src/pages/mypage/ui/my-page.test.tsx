@@ -537,7 +537,7 @@ describe('MyPage', () => {
     await user.click(screen.getByRole('button', { name: '수정하기' }));
     const dialog = await screen.findByRole('dialog', { name: '내 광고 조건' });
     await user.click(within(dialog).getByRole('combobox', { name: '주요 연령대' }));
-    await user.click(screen.getByRole('option', { name: /30대/ }));
+    await user.click(await screen.findByRole('option', { name: /30대/ }));
     await user.click(screen.getByRole('option', { name: /40대/ }));
     expect(within(dialog).getByRole('button', { name: '저장하기' })).toBeDisabled();
     expect(within(dialog).getByRole('alert')).toHaveTextContent('주요 연령대를 선택해 주세요');
