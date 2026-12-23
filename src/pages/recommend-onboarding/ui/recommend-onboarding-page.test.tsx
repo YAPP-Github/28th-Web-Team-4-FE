@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
 import * as onboardingApi from '@/features/ad-onboarding/api/submit-recommend-onboarding';
+import * as onboardingForm from '@/features/ad-onboarding/model/use-recommend-onboarding-form';
 import { MAX_ONBOARDING_SERVICE_NAME_LENGTH } from '@/features/ad-onboarding/model/common-onboarding-options';
 
 import { RecommendOnboardingPage } from './recommend-onboarding-page';
@@ -86,6 +87,53 @@ function getServiceTypeEditButton(): HTMLElement {
 }
 
 describe('RecommendOnboardingPage', () => {
+  it('이전 필수 답변이 누락되면 해당 단계로 돌아가 보완한 후 제출한다', async () => {
+    const user = userEvent.setup();
+    const useOriginalForm = onboardingForm.useRecommendOnboardingForm;
+    let form: ReturnType<typeof useOriginalForm> | undefined;
+    vi.spyOn(onboardingForm, 'useRecommendOnboardingForm').mockImplementation((options) => {
+      form = useOriginalForm(options);
+      return form;
+    });
+    const submit = vi.spyOn(onboardingApi, 'submitRecommendOnboarding').mockResolvedValue({
+      onboardingId: 'test-id',
+      createdAt: '2026-01-01',
+    });
+    renderRecommendOnboardingPage();
+    await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await user.click(screen.getByText('1주 이하'));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await user.click(screen.getByText('광고 운영은 처음이에요'));
+
+    if (!form) {
+      throw new Error('Expected the onboarding form to be initialized.');
+    }
+    const initializedForm = form;
+    act(() => initializedForm.setValue('campaignPeriod', undefined));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByText('광고를 며칠 동안 진행하고 싶으신가요?')).toBeVisible();
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+
+    await user.click(screen.getByText('1개월 (22~31일)'));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/recommend/onboarding/test-id'));
+  });
+  it('집행 기간을 선택해야 다음 단계로 진행한다', async () => {
+    const user = userEvent.setup();
+    renderRecommendOnboardingPage();
+    await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('광고를 며칠 동안 진행하고 싶으신가요?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+    await user.click(screen.getByText('1개월 (22~31일)'));
+    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('이전에 광고를 해 보신 적이 있나요?')).toBeInTheDocument();
+  });
   beforeEach(() => {
     sessionStorage.clear();
     pushMock.mockReset();
