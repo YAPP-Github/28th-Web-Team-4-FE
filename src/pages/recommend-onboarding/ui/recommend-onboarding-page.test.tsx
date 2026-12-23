@@ -106,7 +106,11 @@ describe('RecommendOnboardingPage', () => {
     await user.click(screen.getByRole('button', { name: '다음' }));
     await user.click(screen.getByText('광고 운영은 처음이에요'));
 
-    act(() => form!.setValue('campaignPeriod', undefined));
+    if (!form) {
+      throw new Error('Expected the onboarding form to be initialized.');
+    }
+    const initializedForm = form;
+    act(() => initializedForm.setValue('campaignPeriod', undefined));
     await user.click(screen.getByRole('button', { name: '다음' }));
     expect(submit).not.toHaveBeenCalled();
     expect(screen.getByText('광고를 며칠 동안 진행하고 싶으신가요?')).toBeVisible();
