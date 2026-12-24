@@ -5,10 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import type { UpdateProfileRequest, UserProfileResponse } from '@/shared/api/generated/types.gen';
 import { updateProfile } from '@/features/profile-edit/api/update-profile';
-import {
-  PROFILE_OCCUPATION_OPTIONS,
-  type ProfileOccupation,
-} from '@/features/profile-edit/model/profile-edit-options';
+import { OCCUPATION_OPTIONS } from '@/shared/lib/occupation-labels';
 import { Flex } from '@/shared/ui/layout/flex';
 import { HStack } from '@/shared/ui/layout/h-stack';
 import { Stack } from '@/shared/ui/layout/stack';
@@ -51,7 +48,9 @@ function ProfileField({
 
 export function ProfileEditModal({ profile, onSaved }: ProfileEditModalProps): JSX.Element {
   const [companyName, setCompanyName] = useState(profile.companyName);
-  const [occupation, setOccupation] = useState<ProfileOccupation>(profile.occupation);
+  const [occupation, setOccupation] = useState<UpdateProfileRequest['occupation']>(
+    profile.occupation,
+  );
   const updateMutation = useMutation({ mutationFn: updateProfile });
   const isSaveDisabled = updateMutation.isPending || companyName.trim().length === 0;
 
@@ -122,7 +121,7 @@ export function ProfileEditModal({ profile, onSaved }: ProfileEditModalProps): J
             </ProfileField>
             <ProfileField label="직무">
               <Dropdown
-                options={PROFILE_OCCUPATION_OPTIONS}
+                options={OCCUPATION_OPTIONS}
                 placeholder="직무를 선택해 주세요"
                 triggerAriaLabel="직무"
                 value={occupation}
