@@ -4,16 +4,14 @@ import type { JSX } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { AuthForm } from '@/features/auth/auth-form';
+import { NewPasswordFields } from '@/features/auth/new-password';
 import {
   SignupStepActions,
   useSignupDraftStore,
   useSignupStepGuard,
 } from '@/features/auth/signup-flow';
-import { InputField, type InputFieldFeedback } from '@/shared/ui/input-field';
 import { Stack } from '@/shared/ui/layout/stack';
 import { useSignupPasswordForm } from '@/pages/auth/signup-password/model/use-signup-password-form';
-
-const PASSWORD_GUIDE = '비밀번호는 8자 이상으로, 영어·숫자·특수문자를 포함해야 해요';
 
 export function SignupPasswordForm(): JSX.Element | null {
   const canAccessStep = useSignupStepGuard('password');
@@ -42,12 +40,6 @@ function HydratedSignupPasswordForm({
     email,
     initialPassword,
   });
-  const passwordFeedback: InputFieldFeedback = errors.password
-    ? { tone: 'error', message: errors.password.message }
-    : { tone: 'info', message: PASSWORD_GUIDE };
-  const passwordConfirmationFeedback: InputFieldFeedback | undefined = errors.passwordConfirmation
-    ? { tone: 'error', message: errors.passwordConfirmation.message }
-    : undefined;
 
   return (
     <AuthForm
@@ -62,24 +54,11 @@ function HydratedSignupPasswordForm({
           <p className="typo-subtitle-xxs text-text-default">로그인에 사용할 비밀번호를 설정해요</p>
         </Stack>
 
-        <Stack className="gap-012">
-          <InputField
-            frame="password"
-            autoComplete="new-password"
-            aria-label="비밀번호"
-            placeholder="비밀번호를 입력해 주세요"
-            feedback={passwordFeedback}
-            {...register('password')}
-          />
-          <InputField
-            frame="password"
-            autoComplete="new-password"
-            aria-label="비밀번호 확인"
-            placeholder="비밀번호를 다시 입력해 주세요"
-            feedback={passwordConfirmationFeedback}
-            {...register('passwordConfirmation')}
-          />
-        </Stack>
+        <NewPasswordFields
+          passwordError={errors.password?.message}
+          confirmationError={errors.passwordConfirmation?.message}
+          register={register}
+        />
       </Stack>
     </AuthForm>
   );

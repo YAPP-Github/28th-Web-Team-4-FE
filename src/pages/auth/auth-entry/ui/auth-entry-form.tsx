@@ -10,8 +10,10 @@ import type { z } from 'zod';
 
 import { refreshSessionAfterLogin } from '@/features/auth/session';
 import { AuthForm } from '@/features/auth/auth-form';
+import { usePasswordRecoveryStore } from '@/features/auth/password-recovery';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { getApiErrorMessage } from '@/shared/api/api-error';
+import { withAuthReturnPath } from '@/shared/lib/auth/auth-return-path';
 import { Flex } from '@/shared/ui/layout/flex';
 import { Stack } from '@/shared/ui/layout/stack';
 import { Button } from '@/shared/ui/button';
@@ -41,6 +43,12 @@ function ExistingAccountForm({
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState<string>();
   const [isPending, setIsPending] = useState(false);
+  const startPasswordRecovery = usePasswordRecoveryStore((state) => state.startRecovery);
+
+  const openPasswordRecovery = () => {
+    startPasswordRecovery(email);
+    router.push(withAuthReturnPath('/password-recovery', returnTo));
+  };
 
   const submit = async () => {
     if (!password || isPending) {
@@ -72,7 +80,9 @@ function ExistingAccountForm({
           ) : null}
           <button
             type="button"
-            className="typo-subtitle-xxs text-text-medium self-center underline underline-offset-2"
+            className="typo-subtitle-xxs text-text-medium self-center underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isPending}
+            onClick={openPasswordRecovery}
           >
             비밀번호를 잊으셨나요?
           </button>

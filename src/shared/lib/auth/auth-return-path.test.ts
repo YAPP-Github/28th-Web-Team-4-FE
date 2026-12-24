@@ -1,4 +1,4 @@
-import { resolveAuthReturnPath } from './resolve-auth-return-path';
+import { resolveAuthReturnPath, withAuthReturnPath } from './auth-return-path';
 
 describe('resolveAuthReturnPath', () => {
   it('keeps a same-origin path', () => {
@@ -17,4 +17,16 @@ describe('resolveAuthReturnPath', () => {
       expect(resolveAuthReturnPath(value)).toBe('/');
     },
   );
+});
+
+describe('withAuthReturnPath', () => {
+  it('omits the default home path', () => {
+    expect(withAuthReturnPath('/password-recovery', '/')).toBe('/password-recovery');
+  });
+
+  it('encodes the return path as a query parameter', () => {
+    expect(withAuthReturnPath('/login', '/compare?channels=a&b=1')).toBe(
+      '/login?returnTo=%2Fcompare%3Fchannels%3Da%26b%3D1',
+    );
+  });
 });
