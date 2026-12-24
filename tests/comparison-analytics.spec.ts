@@ -392,21 +392,34 @@ test.describe('모바일 비교 결과 안내', () => {
     await page.route('**/api/users/me', (route) =>
       route.fulfill({ json: { success: true, data: { nickname: '테스트' } } }),
     );
+    const details: string[] = [];
+    await page.route('**/api/v1/channels/sample-*', (route) => {
+      details.push(route.request().url());
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { recommendationBasis: { category: 'TRAVEL_ACCOMMODATION' } },
+        },
+      });
+    });
     const result = `${origin}/compare/result?channels=sample-0,sample-1`;
     const basis = page.getByRole('button', { name: '비교 수치 기준 안내' });
     const budget = page.getByRole('button', { name: '예상 수치 계산 안내' });
     const dialog = page.getByRole('dialog');
 
     await page.goto(`${result}&onboardingId=comparison-guest`);
-    await expect(basis).toBeVisible();
+    await expect(basis).toBeVisible({ timeout: 15000 });
     await page.reload();
-    await expect(basis).toBeVisible();
+    await expect(basis).toBeVisible({ timeout: 15000 });
+    expect(details).toHaveLength(0);
     await basis.tap();
-    await expect(dialog).toContainText('실제 성과는 소재 · 예산에 따라 달라질 수 있어요.');
+    await expect(dialog).toContainText('입력하신 업종은 여행·숙박이에요.');
+    expect(details).toHaveLength(1);
     await basis.tap();
     await expect(dialog).toBeHidden();
     await basis.tap();
-    await expect(dialog).toContainText('실제 성과는 소재 · 예산에 따라 달라질 수 있어요.');
+    await expect(dialog).toContainText('입력하신 업종은 여행·숙박이에요.');
+    expect(details).toHaveLength(1);
     await basis.tap();
     await budget.tap();
     await expect(dialog).toContainText('입력하신 예산 기준');

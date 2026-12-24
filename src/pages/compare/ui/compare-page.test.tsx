@@ -1327,17 +1327,91 @@ describe('ComparePage', () => {
     }
   });
 
-  it('온보딩 비교의 수치 기준 안내는 채널 상세 조회 없이 일반 문구를 표시한다', async () => {
+  it.each([
+    ['TRAVEL_ACCOMMODATION', '여행·숙박이에요'],
+    ['OTHERS', '기타예요'],
+  ])('온보딩 업종 %s를 툴팁에 표시한다', async (category, expected) => {
     const user = userEvent.setup();
-    const detail = vi.fn<() => Response>(() => new HttpResponse(null, { status: 500 }));
+    const requests: URL[] = [];
+    server.use(
+      http.get('http://localhost/api/v1/channels/:id', ({ request }) => {
+        requests.push(new URL(request.url));
+        return HttpResponse.json({ success: true, data: { recommendationBasis: { category } } });
+      }),
+    );
+    renderCompareResultPage('?channels=channel-naver,channel-kakao&onboardingId=onboarding-87');
+    const trigger = await screen.findByRole('button', { name: '비교 수치 기준 안내' });
+    expect(requests).toHaveLength(0);
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: '비교 수치 기준 안내' });
+    await waitFor(() => expect(dialog).toHaveTextContent(`입력하신 업종은 ${expected}.`));
+    expect(requests[0].searchParams.get('onboardingId')).toBe('onboarding-87');
+    expect(screen.getByRole('region', { name: '채널별 CPC와 CPM' })).toBeVisible();
+  });
+
+  it('업종 조회 중 일반 안내를 유지하고 완료되면 업종을 표시한다', async () => {
+    const user = userEvent.setup();
+    const gate = Promise.withResolvers<void>();
+    server.use(
+      http.get('http://localhost/api/v1/channels/:id', async () => {
+        await gate.promise;
+        return HttpResponse.json({
+          success: true,
+          data: { recommendationBasis: { category: 'EDUCATION' } },
+        });
+      }),
+    );
+    try {
+      renderCompareResultPage('?channels=channel-naver,channel-kakao&onboardingId=onboarding-87');
+      await user.click(await screen.findByRole('button', { name: '비교 수치 기준 안내' }));
+      const dialog = await screen.findByRole('dialog', { name: '비교 수치 기준 안내' });
+      expect(dialog).toHaveTextContent('실제 성과는 소재 · 예산에 따라 달라질 수 있어요.');
+      expect(dialog).not.toHaveTextContent('입력하신 업종');
+      expect(screen.getByRole('region', { name: '채널별 CPC와 CPM' })).toBeVisible();
+      gate.resolve();
+      await waitFor(() => expect(dialog).toHaveTextContent('입력하신 업종은 교육이에요.'));
+    } finally {
+      gate.resolve();
+    }
+  });
+
+  it.each(['missing', 'error'])('업종 조회 %s 시 툴팁과 비교 결과를 유지한다', async (scenario) => {
+    const user = userEvent.setup();
+    const detail = vi.fn<() => Response>(() =>
+      scenario === 'missing'
+        ? HttpResponse.json({ success: true, data: { recommendationBasis: null } })
+        : new HttpResponse(null, { status: 500 }),
+    );
     server.use(http.get('http://localhost/api/v1/channels/:id', detail));
     renderCompareResultPage('?channels=channel-naver,channel-kakao&onboardingId=onboarding-87');
     await user.click(await screen.findByRole('button', { name: '비교 수치 기준 안내' }));
+    await waitFor(() => expect(detail).toHaveBeenCalledOnce());
     const dialog = await screen.findByRole('dialog', { name: '비교 수치 기준 안내' });
     expect(dialog).toHaveTextContent('실제 성과는 소재 · 예산에 따라 달라질 수 있어요.');
-    expect(dialog).not.toHaveTextContent('업종');
-    expect(detail).not.toHaveBeenCalled();
+    expect(dialog).not.toHaveTextContent('입력하신 업종');
+    expect(screen.getByRole('region', { name: '채널별 CPC와 CPM' })).toBeVisible();
   });
+
+  it.each([
+    ['?channels=channel-naver,channel-kakao', true],
+    ['?channels=channel-naver,channel-kakao&onboardingId=onboarding-87', false],
+  ])(
+    '업종 조회 조건을 만족하지 않으면 추가 요청하지 않는다 (%s)',
+    async (search, authenticated) => {
+      const user = userEvent.setup();
+      const detail = vi.fn<() => Response>(() => new HttpResponse(null, { status: 500 }));
+      server.use(http.get('http://localhost/api/v1/channels/:id', detail));
+      renderCompareResultPage(
+        search,
+        undefined,
+        authenticated ? undefined : { authenticated: false },
+      );
+      await user.click(await screen.findByRole('button', { name: '비교 수치 기준 안내' }));
+      const dialog = await screen.findByRole('dialog', { name: '비교 수치 기준 안내' });
+      expect(dialog).toHaveTextContent('실제 성과는 소재 · 예산에 따라 달라질 수 있어요.');
+      expect(detail).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     [
