@@ -256,6 +256,35 @@ describe('MyPage', () => {
     expect(screen.getByText('개발')).toBeVisible();
   });
 
+  it('shows the same occupation label as signup on the profile card', async () => {
+    fetchMock.mockResolvedValue(
+      createProfileResponse({ ...DEFAULT_PROFILE, occupation: 'MANAGEMENT' }),
+    );
+
+    renderMyPage(true);
+
+    expect(await screen.findByText('인사')).toBeVisible();
+  });
+
+  it('shows the same occupation label as signup in the profile edit modal', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(
+      createProfileResponse({ ...DEFAULT_PROFILE, occupation: 'MANAGEMENT' }),
+    );
+
+    renderMyPage(true);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '내 정보 수정' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: '내 정보 수정' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '프로필 수정' });
+    const occupationSelect = within(dialog).getByRole('combobox', { name: '직무' });
+    expect(occupationSelect).toHaveTextContent('인사');
+
+    await user.click(occupationSelect);
+    expect(await screen.findByRole('option', { name: '인사' })).toBeVisible();
+  });
+
   it('renders the empty states for saved comparison and simulation results', async () => {
     const user = userEvent.setup();
     renderMyPage(true);

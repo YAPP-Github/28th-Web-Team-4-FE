@@ -65,6 +65,18 @@ describe('SignupOccupationForm', () => {
     expect(pushMock).toHaveBeenCalledWith('/signup/terms');
   });
 
+  it('stores MANAGEMENT when 인사 is selected', async () => {
+    const user = userEvent.setup();
+    setNameStepCompleted();
+    render(<SignupOccupationForm />);
+
+    await user.click(screen.getByRole('combobox', { name: '직무' }));
+    await user.click(await screen.findByRole('option', { name: '인사' }));
+    await user.click(screen.getByRole('button', { name: '다음' }));
+
+    expect(useSignupDraftStore.getState().occupation).toBe('MANAGEMENT');
+  });
+
   it('restores the persisted occupation after hydration', () => {
     setNameStepCompleted('DESIGN');
 

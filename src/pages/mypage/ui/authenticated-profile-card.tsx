@@ -4,8 +4,9 @@ import { useState, type JSX, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pencil, RefreshCw } from 'lucide-react';
 
-import { ProfileEditModal, PROFILE_OCCUPATION_LABELS } from '@/features/profile-edit';
+import { ProfileEditModal } from '@/features/profile-edit';
 import type { UserProfileResponse } from '@/shared/api/generated/types.gen';
+import { OCCUPATION_LABELS } from '@/shared/lib/occupation-labels';
 import { myProfileQueryKey } from '@/shared/lib/query-keys';
 import { useMyProfile } from '@/pages/mypage/api/use-my-profile';
 import { Avatar } from '@/shared/ui/avatar';
@@ -163,7 +164,7 @@ function ProfileCardContent({
             직무
           </Text>
           <Text as="p" variant="subtitle-xxs" className="text-text-highest">
-            {PROFILE_OCCUPATION_LABELS[profile.occupation]}
+            {OCCUPATION_LABELS[profile.occupation]}
           </Text>
         </HStack>
       </Stack>
