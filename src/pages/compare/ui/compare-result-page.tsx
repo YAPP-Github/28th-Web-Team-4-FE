@@ -20,7 +20,6 @@ import { CompareResultChannelPickerContainer } from './compare-result-channel-pi
 import { CompareResultChannelPerformance } from './compare-result-channel-performance';
 import { CompareResultGuestLock } from './compare-result-guest-lock';
 import { CompareResultErrorState } from './compare-result-query-states';
-import { CompareResultSubHeaderInfoPopover } from './compare-result-sub-header-info-popover';
 import { CompareResultSaveButton } from './compare-result-save-button';
 import { CompareResultLayout } from './compare-result-layout';
 import { CompareResultChannelCardSkeleton, CompareResultSkeleton } from './compare-result-skeleton';
@@ -128,13 +127,6 @@ function CompareResultWithQuery({
   return (
     <CompareResultLayout
       loading={changing ? 'changing' : undefined}
-      info={
-        !isGuest && onboardingId && displayedChannels.length > 0 ? (
-          <CompareResultSubHeaderInfoPopover
-            basis={{ channelId: displayedChannels[0].id, onboardingId }}
-          />
-        ) : undefined
-      }
       action={
         <CompareResultSaveButton
           channelIds={channelIds}
