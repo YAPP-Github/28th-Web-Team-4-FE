@@ -29,3 +29,19 @@ it.each([
     expected,
   );
 });
+
+it('두 채널을 요청해 두 카드가 모두 준비되면 렌더링 성공으로 기록한다', () => {
+  const selected = ['a', 'b'];
+  renderHook(() =>
+    useComparisonResultTracking({
+      channelIds: selected,
+      onboardingId: null,
+      query,
+      displayedChannels: [{ id: 'b' }, { id: 'a' }],
+    }),
+  );
+  expect(useComparisonTracking).toHaveBeenLastCalledWith(
+    expect.objectContaining({ channelIds: selected }),
+    'rendered',
+  );
+});

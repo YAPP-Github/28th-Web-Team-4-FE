@@ -31,7 +31,7 @@ function getComparisonFrame({ query, channelIds, displayedChannels }: TrackingIn
     return null;
   }
   const hasAllCards =
-    displayedChannels.length === 3 &&
+    displayedChannels.length === channelIds.length &&
     channelIds.every((id) => displayedChannels.some((channel) => channel.id === id));
   return hasAllCards ? 'rendered' : 'api_error';
 }

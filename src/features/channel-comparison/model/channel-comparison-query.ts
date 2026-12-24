@@ -26,10 +26,6 @@ export function normalizeComparisonChannelIds(channelIds: readonly string[]): st
   );
 }
 
-export function isComparisonSelectionComplete(channelIds: readonly string[]): boolean {
-  return normalizeComparisonChannelIds(channelIds).length === MAX_COMPARISON_CHANNELS;
-}
-
 export function isComparisonResultQueryValid(channelIds: readonly string[]): boolean {
   const channelCount = normalizeComparisonChannelIds(channelIds).length;
 

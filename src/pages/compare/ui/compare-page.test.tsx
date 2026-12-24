@@ -529,7 +529,7 @@ describe('ComparePage', () => {
     await user.click(getChannelCheckbox('카카오 키워드 광고'));
     await user.click(getChannelCheckbox('메타 피드 광고'));
     await user.click(getChannelCheckbox('유튜브 영상 광고'));
-    expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지만 선택 가능해요.', {
+    expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지 선택 가능해요.', {
       id: 'compare-selection-limit',
     });
     expect(getSelectedChannelsTrigger(3)).toBeVisible();
@@ -1004,12 +1004,12 @@ describe('ComparePage', () => {
     expect(getChannelCheckbox('메타 피드 광고')).toBeChecked();
     expect(getChannelCheckbox('유튜브 영상 광고')).not.toBeChecked();
     expect(getCompareAction()).toHaveTextContent('선택한 채널 비교하기 (3/3)');
-    expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지만 선택 가능해요.', {
+    expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지 선택 가능해요.', {
       id: 'compare-selection-limit',
     });
   });
 
-  it('3개 선택 시 순서대로 비교 결과 링크를 만들고 클릭 전에는 시작을 기록하지 않는다', async () => {
+  it('2~3개 선택 시 순서대로 비교 결과 링크를 만들고 클릭 전에는 시작을 기록하지 않는다', async () => {
     const user = userEvent.setup();
     renderComparePage();
     expect(await screen.findByText('네이버 검색 광고')).toBeVisible();
@@ -1017,7 +1017,10 @@ describe('ComparePage', () => {
     await user.click(getChannelCheckbox('네이버 검색 광고'));
     await user.click(getChannelCheckbox('카카오 키워드 광고'));
 
-    expect(getCompareAction()).toBeDisabled();
+    expect(screen.getByRole('link', { name: '선택한 채널 비교하기 (2/3)' })).toHaveAttribute(
+      'href',
+      '/compare/result?channels=channel-naver,channel-kakao',
+    );
 
     await user.click(getChannelCheckbox('메타 피드 광고'));
     expect(screen.getByRole('link', { name: '선택한 채널 비교하기 (3/3)' })).toHaveAttribute(
