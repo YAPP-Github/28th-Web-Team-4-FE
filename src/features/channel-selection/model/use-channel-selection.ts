@@ -5,10 +5,9 @@ import { useState } from 'react';
 import type { ChannelListItem } from '@/features/channel-selection/model/channel-page';
 import { showWarningToast } from '@/shared/ui/toast';
 
-import { CHANNEL_SELECTION_LIMIT } from './channels';
+import { CHANNEL_SELECTION_LIMIT, CHANNEL_SELECTION_LIMIT_MESSAGE } from './channels';
 
 const DEFAULT_LIMIT_TOAST_ID = 'channel-selection-limit';
-const DEFAULT_LIMIT_TOAST_MESSAGE = '채널은 최대 3개까지 선택할 수 있어요.';
 
 type UseChannelSelectionOptions = {
   limit?: number;
@@ -19,7 +18,9 @@ type UseChannelSelectionOptions = {
 export function useChannelSelection({
   limit = CHANNEL_SELECTION_LIMIT,
   limitToastId = DEFAULT_LIMIT_TOAST_ID,
-  limitToastMessage = DEFAULT_LIMIT_TOAST_MESSAGE,
+  limitToastMessage = limit === CHANNEL_SELECTION_LIMIT
+    ? CHANNEL_SELECTION_LIMIT_MESSAGE
+    : `채널은 최대 ${limit}개까지 선택할 수 있어요.`,
 }: UseChannelSelectionOptions = {}) {
   const [selectedChannels, setSelectedChannelsState] = useState<ChannelListItem[]>([]);
   const selectedIds = selectedChannels.map((channel) => channel.id);

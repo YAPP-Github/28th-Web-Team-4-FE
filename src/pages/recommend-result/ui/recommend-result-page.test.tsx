@@ -384,7 +384,7 @@ describe('RecommendResultPage', () => {
     expect(screen.queryByTestId('recommend-result-tutorial-gate')).not.toBeInTheDocument();
   });
 
-  it('toggles selection and enables the CTA after three channels are selected', async () => {
+  it('두 개부터 비교 링크를 제공하고 세 개에서 하나를 빼도 유지한다', async () => {
     const user = userEvent.setup();
     renderRecommendResultPage();
 
@@ -398,13 +398,13 @@ describe('RecommendResultPage', () => {
 
     await user.click(getSelectionCheckbox('유튜브 검색 광고'));
 
-    expect(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (2/3)' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (2/3)' })).toBeEnabled();
 
     await user.click(getSelectionCheckbox('카카오 검색 광고'));
     expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toBeEnabled();
 
     await user.click(naverCheckbox);
-    expect(screen.getByRole('button', { name: '추천받은 채널로 비교하기 (2/3)' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (2/3)' })).toBeEnabled();
   });
 
   it('shows a toast instead of adding a fourth channel', async () => {
@@ -419,12 +419,9 @@ describe('RecommendResultPage', () => {
 
     await user.click(screen.getAllByRole('checkbox', { name: /비교 목록 선택/ })[3]);
 
-    expect(showWarningToastMock).toHaveBeenCalledWith(
-      '비교 목록은 최대 3개까지 선택할 수 있어요.',
-      {
-        id: 'recommend-comparison-limit',
-      },
-    );
+    expect(showWarningToastMock).toHaveBeenCalledWith('채널 비교는 최대 3개까지 선택 가능해요.', {
+      id: 'recommend-comparison-limit',
+    });
     expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toBeEnabled();
   });
 
@@ -452,6 +449,10 @@ describe('RecommendResultPage', () => {
       await screen.findByRole('checkbox', { name: '네이버 검색 광고 비교 목록 선택' }),
     );
     await user.click(screen.getByRole('checkbox', { name: '유튜브 검색 광고 비교 목록 선택' }));
+    expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (2/3)' })).toHaveAttribute(
+      'href',
+      '/compare/result?channels=channel-naver,channel-youtube&onboardingId=onboarding-87',
+    );
     await user.click(screen.getByRole('checkbox', { name: '카카오 검색 광고 비교 목록 선택' }));
     expect(screen.getByRole('link', { name: '추천받은 채널로 비교하기 (3/3)' })).toHaveAttribute(
       'href',

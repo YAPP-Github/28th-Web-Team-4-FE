@@ -38,10 +38,6 @@ import { ComparisonChannelSelectionSubHeader } from './comparison-channel-select
 
 const SEARCH_DEBOUNCE_MS = 300;
 const EMPTY_CHANNELS: ChannelListItem[] = [];
-const DEFAULT_LIMIT_TOAST = {
-  id: 'channel-selection-limit',
-  message: '채널은 최대 3개까지 선택할 수 있어요.',
-} as const;
 
 export type ChannelSelectionScreenProps = {
   title: string;
@@ -234,9 +230,8 @@ export function ChannelSelectionScreen({
   const queryState = useChannelSelectionQueryState();
   const channelSelection = useChannelSelection({
     limit: selectionLimit,
-    limitToastId: limitToast?.id ?? DEFAULT_LIMIT_TOAST.id,
-    limitToastMessage:
-      limitToast?.message ?? `채널은 최대 ${selectionLimit}개까지 선택할 수 있어요.`,
+    limitToastId: limitToast?.id,
+    limitToastMessage: limitToast?.message,
   });
 
   const normalizedQuery = queryState.q.trim();

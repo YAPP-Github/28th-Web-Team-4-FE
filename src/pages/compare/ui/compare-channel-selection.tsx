@@ -4,12 +4,15 @@ import type { JSX } from 'react';
 
 import { ComparisonLink } from '@/features/channel-comparison';
 import { useAuthSession } from '@/features/auth/session';
-import { ChannelSelectionScreen } from '@/features/channel-selection';
+import {
+  CHANNEL_SELECTION_LIMIT_MESSAGE,
+  ChannelSelectionScreen,
+} from '@/features/channel-selection';
 import { ChannelDetailContentSkeleton, openChannelDetailModal } from '@/features/channel-detail';
 
 const COMPARE_SELECTION_LIMIT_TOAST = {
   id: 'compare-selection-limit',
-  message: '채널 비교는 최대 3개까지만 선택 가능해요.',
+  message: CHANNEL_SELECTION_LIMIT_MESSAGE,
 } as const;
 
 export function CompareChannelSelection(): JSX.Element {

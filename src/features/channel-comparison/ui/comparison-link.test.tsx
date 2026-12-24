@@ -81,15 +81,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('3개 미만이거나 중복된 선택에는 링크를 노출하지 않는다', () => {
+it('서로 다른 채널이 2개 미만이면 링크를 노출하지 않는다', () => {
   const { update, events, prefetch } = setup([]);
-  for (const next of [[], ['a'], ['a', 'b'], ['a', 'b', 'a']]) {
+  for (const next of [[], ['a'], ['a', 'a'], ['a', '']]) {
     update(next);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByRole('button')).toBeDisabled();
   }
   expect(events).toHaveLength(0);
   expect(prefetch).not.toHaveBeenCalled();
+});
+
+it('서로 다른 두 채널만 선택해도 해당 순서로 조회하고 시작 이벤트를 기록한다', () => {
+  const { events, prefetch } = setup(['beta', 'alpha', 'beta']);
+  const link = screen.getByRole('link');
+  expect(link).toHaveAttribute('href', '/compare/result?channels=beta,alpha');
+  fireEvent.click(link);
+  const { queryKey } = channelComparisonQueryOptions(
+    { channelIds: ['beta', 'alpha'], onboardingId: null },
+    'guest',
+  );
+  expect(prefetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ queryKey }));
+  expect(events[0].properties.selected_channel_count).toBe(2);
 });
 
 it('실제 이동 직전에 최신 링크와 같은 선택 순서 및 온보딩 ID로 조회를 시작한다', () => {
@@ -127,7 +140,7 @@ it('이동 상태를 표시하고 뒤로 가면 다시 시도할 수 있다', ()
   act(() => {
     window.dispatchEvent(new Event('popstate'));
   });
-  update(ids.slice(1));
+  update(ids.slice(2));
   expect(screen.getByRole('button')).toBeDisabled();
   expect(events[1].properties).toMatchObject({
     failure_reason: 'cancelled',

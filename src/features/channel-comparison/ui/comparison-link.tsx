@@ -14,7 +14,7 @@ import {
 import type { ComparisonEntryPoint } from '@/features/channel-comparison/model/analytics';
 import {
   createChannelComparisonHref,
-  isComparisonSelectionComplete,
+  isComparisonResultQueryValid,
   normalizeComparisonChannelIds,
 } from '@/features/channel-comparison/model/channel-comparison-query';
 import { startComparisonAttempt } from '@/features/channel-comparison/model/comparison-attempt';
@@ -60,7 +60,7 @@ export function ComparisonLink({
   useComparisonCancellation(client);
   const isCompare = entryPoint === 'compare';
   const className = isCompare ? 'h-[44px] w-full max-w-[320px]' : 'h-[50px] w-full';
-  if (!isComparisonSelectionComplete(channelIds)) {
+  if (!isComparisonResultQueryValid(channelIds)) {
     return (
       <Button
         {...(isCompare ? compareButton : recommendButton)}

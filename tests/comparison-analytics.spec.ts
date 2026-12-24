@@ -256,6 +256,22 @@ for (const entry of ['compare', 'recommend'] as const) {
 }
 
 for (const entry of ['compare', 'recommend'] as const) {
+  test(`${entry} 두 채널로 비교를 시작하고 선택 순서와 온보딩 조건을 유지한다`, async ({
+    page,
+  }) => {
+    const requests = observeComparisons(page);
+    await page.goto(origin + selection.entryPaths[entry]);
+    const choices = selection.labChoices(entry).slice(0, 2);
+    const link = await selection.selectChannels(page, entry, choices);
+    await link.click();
+    const batch = await outcome(page);
+    expect(batch[0].properties.selected_channel_count).toBe(2);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].getAll('channelIds')).toEqual(choices.map(({ id }) => id));
+    expect(requests[0].get('onboardingId')).toBe(entry === 'recommend' ? 'comparison-guest' : null);
+    await expect(page.getByLabel('비교할 채널 추가', { exact: true })).toBeVisible();
+  });
+
   test(`${entry} 이동 중 선택을 변경해도 최초 요청으로 결과에 진입한다`, async ({ page }) => {
     const requests = observeComparisons(page);
     const link = await select(page, entry);
@@ -282,7 +298,11 @@ for (const entry of ['compare', 'recommend'] as const) {
       } else {
         await page.getByRole('checkbox', { name: '구글 비교 목록 선택', exact: true }).click();
       }
-      await expect(page.getByRole('button', { name: /비교하기/ })).toBeDisabled();
+      const third = selection.labChoices(entry)[2];
+      await expect(page.locator('a[href^="/compare/result?"]')).toHaveAttribute(
+        'href',
+        destination.replace(`,${third.id}`, ''),
+      );
     } finally {
       gate.resolve();
     }
