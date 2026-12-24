@@ -155,11 +155,11 @@ describe('PageHeader', () => {
 
   it('shows logout errors in a warning toast', async () => {
     const user = userEvent.setup();
-    render(<PageHeader isLogin logoutError="로그아웃하지 못했습니다. 다시 시도해 주세요." />);
+    render(<PageHeader isLogin logoutError="로그아웃하지 못했어요. 다시 시도해 주세요." />);
 
     await waitFor(() => {
       expect(showWarningToastMock).toHaveBeenCalledWith(
-        '로그아웃하지 못했습니다. 다시 시도해 주세요.',
+        '로그아웃하지 못했어요. 다시 시도해 주세요.',
         { id: 'logout-error' },
       );
     });

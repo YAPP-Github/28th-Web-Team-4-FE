@@ -194,7 +194,7 @@ describe('SignupTermsForm', () => {
     await user.click(screen.getByRole('checkbox', { name: '전체 동의하기' }));
     await user.click(screen.getByRole('button', { name: '가입하기' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('이미 사용 중인 이메일입니다.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 사용 중인 이메일이에요.');
     expect(replaceMock).not.toHaveBeenCalled();
     expect(useSignupDraftStore.getState()).toMatchObject({
       identity: {

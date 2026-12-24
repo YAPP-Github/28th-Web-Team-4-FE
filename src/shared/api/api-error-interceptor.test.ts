@@ -27,7 +27,7 @@ it.each([400, 401, 403, 422, 500, 503])(
   async (status) => {
     const body = {
       success: false,
-      error: { code: 'AUTH-007', message: '인증 코드가 일치하지 않습니다.' },
+      error: { code: 'AUTH-001', message: '토큰 타입이 올바르지 않습니다.' },
       name: 'ExternalError',
       message: 'private',
       stack: 'external stack',

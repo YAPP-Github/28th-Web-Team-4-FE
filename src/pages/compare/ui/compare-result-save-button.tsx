@@ -17,7 +17,7 @@ import { CompareResultSaveServiceNameModal } from './compare-result-save-service
 
 const SAVE_RESULT_TOOLTIP_ID = 'compare-result-save-tooltip';
 const SAVE_CHANNEL_COMPARISON_ERROR_TOAST_ID = 'compare-result-save-error';
-const SAVE_CHANNEL_COMPARISON_ERROR_MESSAGE = '채널 비교 결과 저장 중 문제가 발생했습니다.';
+const SAVE_CHANNEL_COMPARISON_ERROR_MESSAGE = '채널 비교 결과 저장 중 문제가 발생했어요.';
 const SAVE_CHANNEL_COMPARISON_SUCCESS_TOAST_ID = 'compare-result-save-success';
 const SAVE_CHANNEL_COMPARISON_SUCCESS_MESSAGE = '마이페이지에 결과를 저장했어요';
 

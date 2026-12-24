@@ -124,7 +124,7 @@ describe('SignupEmailVerificationForm', () => {
     const firstRender = renderVerificationForm();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '인증 코드를 보내는 중 문제가 발생했습니다.',
+      '인증 코드를 보내는 중 문제가 발생했어요.',
     );
     expect(sessionStorage.getItem('signup-email-code-sent:new@example.com')).toBeNull();
 

@@ -93,7 +93,7 @@ export const EmptyProducts: Story = {
     await userEvent.click(body.getByRole('tab', { name: '광고 상품' }));
     // 탭 패널 높이·슬라이드 애니가 끝난 뒤 visible 상태가 된다
     await waitFor(async () => {
-      await expect(body.getByText('등록된 광고 상품이 없습니다.')).toBeVisible();
+      await expect(body.getByText('등록된 광고 상품이 없어요.')).toBeVisible();
     });
   },
 };
@@ -200,7 +200,7 @@ export const EmptyPreviewImages: Story = {
 
     await userEvent.click(body.getByRole('tab', { name: '광고 예시' }));
     await waitFor(async () => {
-      await expect(body.getByText('등록된 광고 예시가 없습니다.')).toBeVisible();
+      await expect(body.getByText('등록된 광고 예시가 없어요.')).toBeVisible();
     });
   },
 };

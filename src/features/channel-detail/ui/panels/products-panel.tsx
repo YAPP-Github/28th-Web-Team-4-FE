@@ -93,7 +93,7 @@ export function ChannelDetailProductsPanel({
   if (channel.products.length === 0) {
     return (
       <Text as="p" variant="body-xl" className="text-text-medium">
-        등록된 광고 상품이 없습니다.
+        등록된 광고 상품이 없어요.
       </Text>
     );
   }

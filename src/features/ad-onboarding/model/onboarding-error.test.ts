@@ -23,7 +23,8 @@ it('API 오류의 상태와 업무 코드·메시지를 복사하고 원본 스�
   expect((result.cause as Error).cause).toBe(upstream);
   expect(getErrorStatus(result)).toBe(503);
   expect(getApiErrorCode(result)).toBe('ONB-007');
-  expect(getApiErrorMessage(result, '기본')).toBe('다시 시도해 주세요.');
+  expect(getApiErrorMessage(result, '기본')).toBe('온보딩 정보가 없어요.');
+  expect(JSON.stringify(result)).not.toContain('온보딩 정보가 없어요.');
   expect(JSON.stringify(result)).not.toContain('다시 시도해 주세요.');
 });
 

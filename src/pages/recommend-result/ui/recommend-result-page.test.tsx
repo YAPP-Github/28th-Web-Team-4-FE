@@ -588,9 +588,12 @@ describe('RecommendResultPage', () => {
     ]);
   });
 
-  it.each(['ONB-007', 'ERR'])(
+  it.each([
+    ['ONB-007', '온보딩 정보가 없어요.'],
+    ['ERR', '저장할 추천 결과를 찾을 수 없어요.'],
+  ])(
     '%s 복구 대상이 아니면 실패를 한 번 기록하고 경고를 표시한다',
-    async (code) => {
+    async (code, expectedMessage) => {
       const user = userEvent.setup();
       if (code !== 'ONB-007') {
         useRecommendOnboardingStore.setState({ answer: onboardingAnswer });
@@ -616,7 +619,7 @@ describe('RecommendResultPage', () => {
       await user.click(await screen.findByRole('button', { name: '결과 저장하기' }));
 
       await waitFor(() => {
-        expect(showWarningToastMock).toHaveBeenCalledWith('저장할 추천 결과를 찾을 수 없어요.', {
+        expect(showWarningToastMock).toHaveBeenCalledWith(expectedMessage, {
           id: 'recommend-result-save-error',
         });
       });

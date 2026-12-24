@@ -72,7 +72,7 @@ describe('LogoutButton', () => {
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '로그아웃하지 못했습니다. 다시 시도해 주세요.',
+      '로그아웃하지 못했어요. 다시 시도해 주세요.',
     );
     expect(getAuthSessionMock).toHaveBeenCalledOnce();
     expect(replaceMock).not.toHaveBeenCalled();
