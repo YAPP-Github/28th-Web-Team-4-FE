@@ -74,6 +74,14 @@ function ExistingAccountForm({
           <Button frame="cta" tone="login" type="submit" disabled={!password || isPending}>
             로그인하기
           </Button>
+          <button
+            type="button"
+            className="typo-subtitle-xxs text-text-medium self-center underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isPending}
+            onClick={() => router.push('/')}
+          >
+            서비스로 돌아가기
+          </button>
         </Stack>
       }
       className="gap-12"

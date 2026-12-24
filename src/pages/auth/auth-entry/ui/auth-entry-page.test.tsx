@@ -361,6 +361,50 @@ describe('AuthEntryPage', () => {
     expect(passwordInput).not.toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('returns to the service from the password step', async () => {
+    const user = userEvent.setup();
+    getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
+    renderAuthEntryPage('/recommend/onboarding-87');
+
+    await user.type(screen.getByRole('textbox', { name: '이메일' }), 'member@example.com');
+    await user.click(screen.getByRole('button', { name: '이메일로 시작하기' }));
+    await screen.findByRole('heading', { name: '로그인하기' });
+    const loginButton = screen.getByRole('button', { name: '로그인하기' });
+    const backButton = screen.getByRole('button', { name: '서비스로 돌아가기' });
+
+    expect(loginButton.compareDocumentPosition(backButton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await user.click(backButton);
+
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith('/');
+  });
+
+  it('disables returning to the service while a login is pending', async () => {
+    const user = userEvent.setup();
+    let rejectLogin: ((error: unknown) => void) | undefined;
+    getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
+    authenticateLocalMock.mockReturnValue(
+      new Promise<void>((_resolve, reject) => {
+        rejectLogin = reject;
+      }),
+    );
+    renderAuthEntryPage();
+
+    await user.type(screen.getByRole('textbox', { name: '이메일' }), 'member@example.com');
+    await user.click(screen.getByRole('button', { name: '이메일로 시작하기' }));
+    await user.type(await screen.findByPlaceholderText('비밀번호를 입력해 주세요'), 'Password1!');
+    await user.click(screen.getByRole('button', { name: '로그인하기' }));
+
+    const backButton = screen.getByRole('button', { name: '서비스로 돌아가기' });
+    expect(backButton).toBeDisabled();
+    await user.click(backButton);
+    expect(pushMock).not.toHaveBeenCalled();
+
+    act(() => rejectLogin?.(new Error('login failed')));
+
+    await waitFor(() => expect(backButton).toBeEnabled());
+  });
+
   it('moves a new account to signup without waiting for code delivery', async () => {
     const user = userEvent.setup();
     getAuthEmailMethodsMock.mockResolvedValue([]);
