@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSignupDraftStore } from '@/features/auth/signup-flow';
-import { getApiErrorMessage } from '@/shared/api/api-error';
+import { getApiErrorCode, getApiErrorMessage } from '@/shared/api/api-error';
 import {
   sendSignupEmailVerificationCode,
   type SignupEmailCodeResolution,
@@ -18,6 +18,8 @@ import {
 } from '@/pages/auth/signup-email-verification/model/signup-email-verification-reducer';
 import { signupEmailVerificationSchema } from '@/pages/auth/signup-email-verification/model/signup-email-verification-schema';
 
+const INVALID_OR_EXPIRED_CODE_MESSAGE =
+  '인증 코드가 올바르지 않거나 만료되었어요. 다시 확인해 주세요.';
 const GOOGLE_ACCOUNT_MESSAGE =
   'Google 계정으로 가입된 이메일이에요. Google 로그인을 이용해 주세요.';
 const EXISTING_ACCOUNT_MESSAGE = '이미 가입된 이메일이에요. 로그인을 이용해 주세요.';
@@ -86,7 +88,10 @@ export function useSignupEmailVerificationForm(email: string, returnTo = '/') {
     onError: (error) => {
       dispatch({
         type: 'failed',
-        errorMessage: getApiErrorMessage(error, '인증 코드를 확인하는 중 문제가 발생했어요.'),
+        errorMessage:
+          getApiErrorCode(error) === 'AUTH-007'
+            ? INVALID_OR_EXPIRED_CODE_MESSAGE
+            : getApiErrorMessage(error, '인증 코드를 확인하는 중 문제가 발생했어요.'),
       });
     },
   });

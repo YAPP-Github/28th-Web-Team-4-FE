@@ -1463,7 +1463,7 @@ describe('ComparePage', () => {
             success: false,
             error: {
               code: 'CH-001',
-              message: '존재하지 않는 채널입니다. id=channel-naver',
+              message: '저장할 채널 비교 결과를 찾을 수 없어요.',
             },
           },
           { status: 404 },
@@ -1478,7 +1478,7 @@ describe('ComparePage', () => {
     await user.click(await screen.findByRole('button', { name: '결과 저장하기' }));
 
     await waitFor(() => {
-      expect(showWarningToastMock).toHaveBeenCalledWith('존재하지 않는 채널이에요.', {
+      expect(showWarningToastMock).toHaveBeenCalledWith('저장할 채널 비교 결과를 찾을 수 없어요.', {
         id: 'compare-result-save-error',
       });
     });

@@ -232,15 +232,13 @@ describe('AuthEntryPage', () => {
   it('keeps the link modal open and shows the API error when linking fails', async () => {
     const user = userEvent.setup();
     linkGoogleAccountMock.mockRejectedValue({
-      error: { code: 'AUTH-009', message: 'Google 인증에 실패했습니다. 다시 시도해 주세요.' },
+      error: { code: 'AUTH-009', message: '이미 다른 계정과 연결되어 있어요.' },
     });
     expect(await openGoogleLinkModal()).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: '연동하기' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Google 인증에 실패했어요. 다시 시도해 주세요.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 다른 계정과 연결되어 있어요.');
     expect(screen.getByRole('dialog', { name: 'Google 계정을 연동할까요?' })).toBeVisible();
     expect(screen.getByRole('button', { name: '연동하기' })).toBeEnabled();
     expect(markGoogleLinkFeedbackPendingMock).not.toHaveBeenCalled();
@@ -338,10 +336,10 @@ describe('AuthEntryPage', () => {
 
   it('shows a login failure on the password field and clears it when the password is edited', async () => {
     const user = userEvent.setup();
-    const errorMessage = '이메일 또는 비밀번호가 올바르지 않아요.';
+    const errorMessage = '이메일 또는 비밀번호가 올바르지 않습니다.';
     getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
     authenticateLocalMock.mockRejectedValue({
-      error: { code: 'AUTH-003', message: '이메일 또는 비밀번호가 올바르지 않습니다.' },
+      error: { code: 'AUTH-001', message: errorMessage },
     });
     renderAuthEntryPage();
 

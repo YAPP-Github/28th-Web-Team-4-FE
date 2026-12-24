@@ -1,8 +1,6 @@
 /** HTTP 실패를 표현하고 직접 전달된 오류에서 API 정보를 조회한다. */
 import { z } from 'zod';
 
-import { API_ERROR_MESSAGES } from './api-error-messages';
-
 const apiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });
@@ -41,10 +39,9 @@ export function getApiErrorCode(error: unknown): string | undefined {
   return getApiErrorDetail(error)?.code;
 }
 
-/** 코드별 화면 문구, 서버 메시지, 화면별 기본 문구 순으로 반환한다. */
+/** 서버 오류 형식에 맞는 메시지만 사용하고 그 외에는 화면별 기본 문구를 반환한다. */
 export function getApiErrorMessage(error: unknown, fallback: string): string {
-  const detail = getApiErrorDetail(error);
-  return detail ? (API_ERROR_MESSAGES.get(detail.code) ?? detail.message) : fallback;
+  return getApiErrorDetail(error)?.message ?? fallback;
 }
 
 /** 생성 SDK의 url은 경로 변수와 쿼리를 적용하기 전의 템플릿이다. */
