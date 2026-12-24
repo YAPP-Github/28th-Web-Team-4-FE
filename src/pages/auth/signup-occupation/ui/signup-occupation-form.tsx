@@ -10,19 +10,9 @@ import {
   type SignupOccupation,
 } from '@/features/auth/signup-flow';
 import { AuthForm } from '@/features/auth/auth-form';
-import { Dropdown, type DropdownOption } from '@/shared/ui/dropdown';
+import { OCCUPATION_OPTIONS } from '@/shared/lib/occupation-labels';
+import { Dropdown } from '@/shared/ui/dropdown';
 import { signupOccupationSchema } from '@/pages/auth/signup-occupation/model/signup-occupation-schema';
-
-const OCCUPATION_OPTIONS = [
-  { value: 'DEVELOPMENT', label: '개발' },
-  { value: 'DESIGN', label: '디자인' },
-  { value: 'MARKETING', label: '마케팅' },
-  { value: 'PLANNING', label: '기획' },
-  { value: 'SALES', label: '영업' },
-  { value: 'DATA', label: '데이터' },
-  { value: 'MANAGEMENT', label: '인사' },
-  { value: 'ETC', label: '기타' },
-] satisfies readonly DropdownOption<SignupOccupation>[];
 
 export function SignupOccupationForm(): JSX.Element | null {
   const canAccessStep = useSignupStepGuard('occupation');
