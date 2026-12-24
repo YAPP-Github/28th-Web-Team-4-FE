@@ -45,20 +45,7 @@ import { Modal } from '@/shared/ui/modal';
 import { Select } from '@/shared/ui/select';
 import { Text } from '@/shared/ui/text';
 
-const EDITABLE_CATEGORY_VALUES = new Set([
-  'GAME',
-  'ENTERTAINMENT',
-  'EDUCATION',
-  'SOCIAL_COMMUNITY',
-  'LIFESTYLE',
-  'HEALTH_FITNESS',
-  'FOOD_BEVERAGE',
-  'SHOPPING_COMMERCE',
-]);
-
-const CATEGORY_OPTIONS = toDropdownOptions(
-  CATEGORY_OPTION_LIST.filter((option) => EDITABLE_CATEGORY_VALUES.has(option.value)),
-);
+const CATEGORY_OPTIONS = toDropdownOptions(CATEGORY_OPTION_LIST);
 const SERVICE_TYPE_OPTIONS = toDropdownOptions(SERVICE_TYPE_OPTION_LIST);
 const WEB_AD_GOAL_OPTIONS = toAdGoalOptions(AD_GOAL_OPTION_LIST.slice(0, 5));
 const APP_AD_GOAL_OPTIONS = toAdGoalOptions(AD_GOAL_OPTION_LIST);

@@ -110,8 +110,7 @@ export function createUpdateOnboardingTagRequest(
   }
 
   return {
-    industry:
-      industry === 'OTHER' ? 'OTHERS' : (industry as UpdateOnboardingTagRequest['industry']),
+    industry: industry === 'OTHER' ? 'OTHERS' : industry,
     serviceType,
     targetAgeBands: toApiAgeRangeValues(values.ageRange),
     campaignObjective,

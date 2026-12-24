@@ -86,7 +86,7 @@ export function Dropdown<Value extends string = string>({
               'motion-reduce:transition-opacity motion-reduce:data-starting-style:[clip-path:inset(0_0_0_0)] motion-reduce:data-ending-style:[clip-path:inset(0_0_0_0)]',
             ].join(' ')}
           >
-            <Select.List>
+            <Select.List className="max-h-[356px] overflow-y-auto">
               {options.map((option) => (
                 <Select.Item
                   key={option.value}
