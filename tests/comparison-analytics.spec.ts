@@ -402,6 +402,58 @@ for (const entry of ['compare', 'recommend'] as const) {
   });
 }
 
+test.describe('모바일 비교 결과 안내', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('새로고침 후에도 비교 조건에 맞는 예산을 안내한다', async ({ page }) => {
+    await page.route('**/api/auth/session', (route) =>
+      route.fulfill({ json: { authenticated: true, accessTokenExpiresAt: Date.now() + 600_000 } }),
+    );
+    await page.route('**/api/users/me', (route) =>
+      route.fulfill({ json: { success: true, data: { nickname: '테스트' } } }),
+    );
+    const details: string[] = [];
+    await page.route('**/api/v1/channels/sample-*', (route) => {
+      details.push(route.request().url());
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { recommendationBasis: { category: 'TRAVEL_ACCOMMODATION' } },
+        },
+      });
+    });
+    const result = `${origin}/compare/result?channels=sample-0,sample-1`;
+    const basis = page.getByRole('button', { name: '비교 수치 기준 안내' });
+    const budget = page.getByRole('button', { name: '예상 수치 계산 안내' });
+    const dialog = page.getByRole('dialog');
+
+    await page.goto(`${result}&onboardingId=comparison-guest`);
+    await expect(basis).toBeVisible({ timeout: 15000 });
+    await page.reload();
+    await expect(basis).toBeVisible({ timeout: 15000 });
+    expect(details).toHaveLength(0);
+    await basis.tap();
+    await expect(dialog).toContainText('입력하신 업종은 여행·숙박이에요.');
+    expect(details).toHaveLength(1);
+    await basis.tap();
+    await expect(dialog).toBeHidden();
+    await basis.tap();
+    await expect(dialog).toContainText('입력하신 업종은 여행·숙박이에요.');
+    expect(details).toHaveLength(1);
+    await basis.tap();
+    await budget.tap();
+    await expect(dialog).toContainText('입력하신 예산 기준');
+    await page.goto(result);
+    await basis.tap();
+    await expect(dialog).toContainText('실제 성과는');
+    await expect(dialog).not.toContainText('업종');
+    await basis.tap();
+    await budget.tap();
+    await expect(dialog).toContainText('한 달, 예산 100만 원 기준');
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+  });
+});
+
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 1440, height: 960 },

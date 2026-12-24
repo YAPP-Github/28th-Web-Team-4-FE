@@ -41,11 +41,18 @@ const METRIC_CONFIG = {
 
 const METRIC_KEYS = keys(METRIC_CONFIG);
 
+const BUDGET_DESCRIPTIONS = {
+  onboarding: '입력하신 예산 기준으로 예상 클릭 수와 노출 수를 산출했어요.',
+  default:
+    '한 달, 예산 100만 원 기준으로 예상 클릭 수와 노출 수를 산출했어요. 온보딩을 완료하면 더 정확한 예상 수치를 확인할 수 있어요.',
+} as const;
+
 type CompareResultChannelPerformanceProps = {
+  budgetBasis?: keyof typeof BUDGET_DESCRIPTIONS;
   channels: readonly CompareResultChannel[];
 };
 
-function PerformanceInfoPopover(): JSX.Element {
+function PerformanceInfoPopover({ description }: { description: string }): JSX.Element {
   return (
     <Popover.Root>
       <Popover.Trigger
@@ -76,7 +83,7 @@ function PerformanceInfoPopover(): JSX.Element {
                 예상 수치는 어떻게 계산되나요?
               </Popover.Title>
               <Popover.Description className="typo-body-xs text-text-medium m-0 w-full text-pretty">
-                입력하신 예산 기준으로 예상 클릭 수와 노출 수를 산출했어요.
+                {description}
               </Popover.Description>
             </Stack>
           </Popover.Popup>
@@ -199,6 +206,7 @@ function ChannelPerformanceRows({
 }
 
 export function CompareResultChannelPerformance({
+  budgetBasis = 'onboarding',
   channels,
 }: CompareResultChannelPerformanceProps): JSX.Element {
   const [metricKey, setMetricKey] = useState<CompareResultMetric>('impressions');
@@ -223,7 +231,7 @@ export function CompareResultChannelPerformance({
             >
               채널별 예상 노출 · 클릭 수
             </Text>
-            <PerformanceInfoPopover />
+            <PerformanceInfoPopover description={BUDGET_DESCRIPTIONS[budgetBasis]} />
           </HStack>
           <Tabs.List className="bg-surface-low gap-004 p-004 w-fit items-center rounded-[var(--radius-s)] border-b-0">
             {METRIC_KEYS.map((metricKey) => (
