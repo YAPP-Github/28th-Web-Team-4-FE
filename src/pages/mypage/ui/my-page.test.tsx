@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
 import { authSessionQueryKey } from '@/features/auth/session/model/auth-session-query';
+import { CATEGORY_OPTION_LIST } from '@/features/ad-onboarding/model/common-onboarding-options';
 import type {
   MyOnboardingTagResponse,
   UserProfileResponse,
@@ -452,7 +453,6 @@ describe('MyPage', () => {
     await user.click(within(dialog).getByRole('combobox', { name: '업종' }));
     expect(await screen.findByRole('option', { name: '게임' })).toBeVisible();
     expect(await screen.findByRole('option', { name: '쇼핑·커머스' })).toBeVisible();
-    expect(screen.queryByRole('option', { name: '금융·핀테크' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: '쇼핑·커머스' }));
 
     await user.click(within(dialog).getByRole('button', { name: '새로 설정하기' }));
@@ -468,6 +468,36 @@ describe('MyPage', () => {
     const reopenedDialog = await screen.findByRole('dialog', { name: '내 광고 조건' });
     await user.click(within(reopenedDialog).getByRole('button', { name: '취소' }));
     expect(screen.queryByRole('dialog', { name: '내 광고 조건' })).not.toBeInTheDocument();
+  });
+
+  it('offers every onboarding category and allows returning to the original one', async () => {
+    const user = userEvent.setup();
+    onboardingTagQueryMock.mockReturnValue({
+      data: { ...ACTIVE_ONBOARDING_TAG, industry: 'TRAVEL_ACCOMMODATION' },
+    });
+    renderMyPage(true);
+
+    await user.click(screen.getByRole('button', { name: '수정하기' }));
+    const dialog = await screen.findByRole('dialog', { name: '내 광고 조건' });
+    const categoryTrigger = within(dialog).getByRole('combobox', { name: '업종' });
+    expect(categoryTrigger).toHaveTextContent('여행·숙박');
+
+    await user.click(categoryTrigger);
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(
+      CATEGORY_OPTION_LIST.map((option) => option.label),
+    );
+    expect(screen.getByRole('option', { name: '여행·숙박' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await user.click(screen.getByRole('option', { name: '게임' }));
+    expect(categoryTrigger).toHaveTextContent('게임');
+
+    await user.click(categoryTrigger);
+    await user.click(await screen.findByRole('option', { name: '여행·숙박' }));
+    expect(categoryTrigger).toHaveTextContent('여행·숙박');
   });
 
   it('updates ad conditions through the onboarding tag API', async () => {

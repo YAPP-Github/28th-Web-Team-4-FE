@@ -65,11 +65,6 @@ function ExistingAccountForm({
     <AuthForm
       actions={
         <Stack className="gap-012 w-full">
-          {errorMessage ? (
-            <p className="typo-body-lg text-sys-error-default text-center" role="alert">
-              {errorMessage}
-            </p>
-          ) : null}
           <button
             type="button"
             className="typo-subtitle-xxs text-text-medium self-center underline underline-offset-2"
@@ -104,17 +99,19 @@ function ExistingAccountForm({
             onClick={onBack}
           />
         </Stack>
-        <Stack as="label" className="gap-008">
-          <Text variant="body-xl" className="text-text-medium">
+        <Stack className="gap-008">
+          <Text as="label" htmlFor="login-password" variant="body-xl" className="text-text-medium">
             비밀번호
           </Text>
           <InputField
+            id="login-password"
             frame="password"
             name="password"
             autoComplete="current-password"
             placeholder="비밀번호를 입력해 주세요"
             value={password}
             disabled={isPending}
+            feedback={errorMessage ? { tone: 'error', message: errorMessage } : undefined}
             onChange={(event) => {
               setPassword(event.currentTarget.value);
               setErrorMessage(undefined);
