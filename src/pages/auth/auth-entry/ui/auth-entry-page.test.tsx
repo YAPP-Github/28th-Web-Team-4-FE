@@ -334,6 +334,33 @@ describe('AuthEntryPage', () => {
     expect(screen.getByRole('textbox', { name: '이메일' })).toHaveValue('member@example.com');
   });
 
+  it('shows a login failure on the password field and clears it when the password is edited', async () => {
+    const user = userEvent.setup();
+    const errorMessage = '이메일 또는 비밀번호가 올바르지 않습니다.';
+    getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
+    authenticateLocalMock.mockRejectedValue({
+      error: { code: 'AUTH-001', message: errorMessage },
+    });
+    renderAuthEntryPage();
+
+    await user.type(screen.getByRole('textbox', { name: '이메일' }), 'member@example.com');
+    await user.click(screen.getByRole('button', { name: '이메일로 시작하기' }));
+    const passwordInput = await screen.findByPlaceholderText('비밀번호를 입력해 주세요');
+    await user.type(passwordInput, 'WrongPassword1!');
+    await user.click(screen.getByRole('button', { name: '로그인하기' }));
+
+    // getByRole/findByRole은 alert가 둘 이상이면 실패한다.
+    expect(await screen.findByRole('alert')).toHaveTextContent(errorMessage);
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordInput).toHaveAccessibleDescription(errorMessage);
+    expect(passwordInput).toHaveAccessibleName('비밀번호');
+
+    await user.type(passwordInput, '2');
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(passwordInput).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('moves a new account to signup without waiting for code delivery', async () => {
     const user = userEvent.setup();
     getAuthEmailMethodsMock.mockResolvedValue([]);
