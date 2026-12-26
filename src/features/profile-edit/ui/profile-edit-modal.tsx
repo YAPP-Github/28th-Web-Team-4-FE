@@ -13,7 +13,7 @@ import { VStack } from '@/shared/ui/layout/v-stack';
 import { Avatar } from '@/shared/ui/avatar';
 import { Button } from '@/shared/ui/button';
 import { Dropdown } from '@/shared/ui/dropdown';
-import { Input } from '@/shared/ui/input';
+import { InputField } from '@/shared/ui/input-field';
 import { Modal } from '@/shared/ui/modal';
 import { getApiErrorMessage } from '@/shared/api/api-error';
 import { showToast, showWarningToast } from '@/shared/ui/toast';
@@ -21,6 +21,7 @@ import { Text } from '@/shared/ui/text';
 
 const PROFILE_UPDATE_TOAST_ID = 'profile-update-success';
 const PROFILE_UPDATE_TOAST_TIMEOUT = 3_000;
+const MAX_COMPANY_NAME_LENGTH = 50;
 
 type ProfileEditModalProps = {
   profile: UserProfileResponse;
@@ -51,8 +52,11 @@ export function ProfileEditModal({ profile, onSaved }: ProfileEditModalProps): J
   const [occupation, setOccupation] = useState<UpdateProfileRequest['occupation']>(
     profile.occupation,
   );
+  const [shouldShowLengthError, setShouldShowLengthError] = useState(false);
   const updateMutation = useMutation({ mutationFn: updateProfile });
-  const isSaveDisabled = updateMutation.isPending || companyName.trim().length === 0;
+  const trimmedCompanyName = companyName.trim();
+  const isCompanyNameTooLong = trimmedCompanyName.length > MAX_COMPANY_NAME_LENGTH;
+  const isSaveDisabled = updateMutation.isPending || trimmedCompanyName.length === 0;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -61,8 +65,13 @@ export function ProfileEditModal({ profile, onSaved }: ProfileEditModalProps): J
       return;
     }
 
+    if (isCompanyNameTooLong) {
+      setShouldShowLengthError(true);
+      return;
+    }
+
     const body: UpdateProfileRequest = {
-      companyName: companyName.trim(),
+      companyName: trimmedCompanyName,
       occupation,
     };
 
@@ -108,15 +117,22 @@ export function ProfileEditModal({ profile, onSaved }: ProfileEditModalProps): J
               </HStack>
             </HStack>
             <ProfileField htmlFor="profile-company" label="회사">
-              <Input
+              <InputField
                 frame="input"
                 id="profile-company"
                 aria-label="회사"
                 value={companyName}
                 onChange={(event) => setCompanyName(event.target.value)}
                 className="h-[46px]"
-                maxLength={50}
                 required
+                feedback={
+                  shouldShowLengthError && isCompanyNameTooLong
+                    ? {
+                        tone: 'error',
+                        message: `회사명은 ${MAX_COMPANY_NAME_LENGTH}자 이하로 입력해 주세요.`,
+                      }
+                    : undefined
+                }
               />
             </ProfileField>
             <ProfileField label="직무">
