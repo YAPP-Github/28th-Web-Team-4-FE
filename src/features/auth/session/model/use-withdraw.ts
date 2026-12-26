@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { withdrawAuthAccount } from '@/features/auth/session/api/auth-session';
+import { clearLastLoginMethod } from './last-login-method';
 import { clearUserSession } from './session-cache';
 
 type UseWithdrawOptions = {
@@ -20,6 +21,7 @@ export function useWithdraw({ onError, onSuccess }: UseWithdrawOptions = {}) {
     mutationFn: withdrawAuthAccount,
     onSuccess: () => {
       clearUserSession(queryClient);
+      clearLastLoginMethod();
       router.replace('/login');
       router.refresh();
       onSuccess?.();
