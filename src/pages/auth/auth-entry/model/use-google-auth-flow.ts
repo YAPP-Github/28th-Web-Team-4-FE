@@ -139,7 +139,7 @@ export function useGoogleAuthFlow({ onDeferLink, returnTo = '/' }: UseGoogleAuth
       await linkGoogleAccount(googleLinkRequest.idToken);
       trackClientEvent('login', { method: 'google' });
       markGoogleLinkFeedbackPending();
-      refreshSessionAfterLogin(queryClient);
+      refreshSessionAfterLogin(queryClient, 'google');
       router.replace(returnTo);
     } catch (error) {
       setGoogleLinkError(getApiErrorMessage(error, 'Google 계정을 연결하지 못했습니다.'));

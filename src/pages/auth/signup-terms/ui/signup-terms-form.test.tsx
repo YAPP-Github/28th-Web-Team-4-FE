@@ -60,6 +60,7 @@ describe('SignupTermsForm', () => {
     vi.clearAllMocks();
     submitSignupMock.mockResolvedValue();
     sessionStorage.clear();
+    localStorage.clear();
     useSignupDraftStore.setState(initialStore, true);
     useSignupDraftStore.getState().setHasHydrated(true);
   });
@@ -132,6 +133,7 @@ describe('SignupTermsForm', () => {
       expect(replaceMock).toHaveBeenCalledWith('/');
       expect(replaceMock).toHaveBeenCalledTimes(1);
     });
+    expect(localStorage.getItem('last-login-method')).toBe('email');
     view.unmount();
     expect(useSignupDraftStore.getState()).toMatchObject({
       identity: undefined,
@@ -196,6 +198,7 @@ describe('SignupTermsForm', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('이미 사용 중인 이메일입니다.');
     expect(replaceMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem('last-login-method')).toBeNull();
     expect(useSignupDraftStore.getState()).toMatchObject({
       identity: {
         method: 'email',
@@ -252,5 +255,6 @@ describe('SignupTermsForm', () => {
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith('/');
     });
+    expect(localStorage.getItem('last-login-method')).toBe('google');
   });
 });

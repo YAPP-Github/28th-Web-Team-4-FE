@@ -33,7 +33,7 @@ export function useGoogleAuth({ returnTo = '/' }: { returnTo?: string } = {}) {
 
       if (resolution.type === 'login') {
         trackClientEvent('login', { method: 'google' });
-        refreshSessionAfterLogin(queryClient);
+        refreshSessionAfterLogin(queryClient, 'google');
         router.replace(returnTo);
         return;
       }
