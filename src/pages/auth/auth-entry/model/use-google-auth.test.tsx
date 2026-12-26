@@ -29,6 +29,7 @@ describe('useGoogleAuth', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
     useSignupDraftStore.setState(initialStore, true);
   });
 
@@ -50,6 +51,7 @@ describe('useGoogleAuth', () => {
     act(() => result.current.mutate('google-id-token'));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/signup/name'));
+    expect(localStorage.getItem('last-login-method')).toBeNull();
     expect(useSignupDraftStore.getState()).toMatchObject({
       identity: {
         method: 'google',
@@ -110,6 +112,7 @@ describe('useGoogleAuth', () => {
     expect(pushMock).not.toHaveBeenCalled();
     expect(replaceMock).not.toHaveBeenCalled();
     expect(trackMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem('last-login-method')).toBeNull();
   });
 
   it('returns an existing Google account to the requested page after login', async () => {
@@ -128,5 +131,22 @@ describe('useGoogleAuth', () => {
 
     await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/recommend/onboarding-87'));
     expect(trackMock).toHaveBeenCalledWith('login', { method: 'google' });
+    expect(localStorage.getItem('last-login-method')).toBe('google');
+  });
+
+  it('does not record the login method when Google login fails', async () => {
+    authenticateGoogleMock.mockRejectedValue(new Error('login failed'));
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: false } },
+    });
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useGoogleAuth(), { wrapper });
+
+    act(() => result.current.mutate('google-id-token'));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(localStorage.getItem('last-login-method')).toBeNull();
   });
 });

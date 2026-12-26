@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
 
 import { getAuthEmailMethods } from '@/pages/auth/auth-entry/api/resolve-auth-email';
 import { authenticateGoogle } from '@/pages/auth/auth-entry/api/authenticate-google';
@@ -51,6 +52,8 @@ const authenticateLocalMock = vi.mocked(authenticateLocal);
 const linkGoogleAccountMock = vi.mocked(linkGoogleAccount);
 const markGoogleLinkFeedbackPendingMock = vi.mocked(markGoogleLinkFeedbackPending);
 
+const LAST_LOGIN_MESSAGE = '마지막으로 로그인한 수단이에요';
+
 function renderAuthEntryPage(returnTo?: string) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -95,6 +98,7 @@ async function openGoogleLinkModal(returnTo?: string) {
 describe('AuthEntryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -110,6 +114,54 @@ describe('AuthEntryPage', () => {
     expect(screen.getByRole('button', { name: '이메일로 시작하기' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Google로 시작하기' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '서비스로 돌아가기' })).toBeInTheDocument();
+  });
+
+  it.each([
+    { method: 'email', used: '이메일로 시작하기', other: 'Google로 시작하기' },
+    { method: 'google', used: 'Google로 시작하기', other: '이메일로 시작하기' },
+  ])('points out $method as the last login method', ({ method, used, other }) => {
+    localStorage.setItem('last-login-method', method);
+    renderAuthEntryPage();
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent(LAST_LOGIN_MESSAGE);
+    expect(screen.getByRole('button', { name: used })).toHaveAccessibleDescription(
+      LAST_LOGIN_MESSAGE,
+    );
+    expect(screen.getByRole('button', { name: other })).not.toHaveAccessibleDescription();
+  });
+
+  it.each([null, 'kakao'])('shows no last login tooltip when the record is %s', (record) => {
+    if (record) {
+      localStorage.setItem('last-login-method', record);
+    }
+    renderAuthEntryPage();
+
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('leaves the last login tooltip out of the server render', () => {
+    localStorage.setItem('last-login-method', 'google');
+
+    const html = renderToString(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthEntryPage />
+      </QueryClientProvider>,
+    );
+
+    expect(html).toContain('Google로 시작하기');
+    expect(html).not.toContain(LAST_LOGIN_MESSAGE);
+  });
+
+  it('gives way to a Google error shown above the email button', () => {
+    localStorage.setItem('last-login-method', 'email');
+    vi.stubEnv('NEXT_PUBLIC_GOOGLE_CLIENT_ID', '');
+    renderAuthEntryPage();
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    act(() => scriptPropsMock.mock.calls.at(-1)?.[0].onReady?.());
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('returns to the service when the back button is clicked', async () => {
@@ -215,6 +267,7 @@ describe('AuthEntryPage', () => {
       expect(markGoogleLinkFeedbackPendingMock).toHaveBeenCalledOnce();
       expect(replaceMock).toHaveBeenCalledWith('/');
     });
+    expect(localStorage.getItem('last-login-method')).toBe('google');
   });
 
   it('returns a linked Google account to the requested page', async () => {
@@ -242,6 +295,7 @@ describe('AuthEntryPage', () => {
     expect(screen.getByRole('dialog', { name: 'Google 계정을 연동할까요?' })).toBeVisible();
     expect(screen.getByRole('button', { name: '연동하기' })).toBeEnabled();
     expect(markGoogleLinkFeedbackPendingMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem('last-login-method')).toBeNull();
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
@@ -300,6 +354,20 @@ describe('AuthEntryPage', () => {
     expect(screen.getByPlaceholderText('비밀번호를 입력해 주세요')).toBeInTheDocument();
   });
 
+  it('hides the last login tooltip on the password step', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('last-login-method', 'email');
+    getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
+    renderAuthEntryPage();
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: '이메일' }), 'member@example.com');
+    await user.click(screen.getByRole('button', { name: '이메일로 시작하기' }));
+
+    expect(await screen.findByRole('heading', { name: '로그인하기' })).toBeInTheDocument();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
   it('returns a local account to the requested page after login', async () => {
     const user = userEvent.setup();
     getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
@@ -316,6 +384,7 @@ describe('AuthEntryPage', () => {
       expect(replaceMock).toHaveBeenCalledWith('/recommend/onboarding-87');
     });
     expect(trackMock).toHaveBeenCalledWith('login', { method: 'email' });
+    expect(localStorage.getItem('last-login-method')).toBe('email');
   });
 
   it('returns to email entry when the readonly account email is clicked', async () => {
@@ -354,6 +423,7 @@ describe('AuthEntryPage', () => {
     expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
     expect(passwordInput).toHaveAccessibleDescription(errorMessage);
     expect(passwordInput).toHaveAccessibleName('비밀번호');
+    expect(localStorage.getItem('last-login-method')).toBeNull();
 
     await user.type(passwordInput, '2');
 

@@ -8,7 +8,7 @@ import Script from 'next/script';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 
-import { refreshSessionAfterLogin } from '@/features/auth/session';
+import { refreshSessionAfterLogin, useLastLoginMethod } from '@/features/auth/session';
 import { AuthForm } from '@/features/auth/auth-form';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { getApiErrorMessage } from '@/shared/api/api-error';
@@ -23,9 +23,13 @@ import { authenticateLocal } from '@/pages/auth/auth-entry/api/authenticate-loca
 import { useGoogleAuthFlow } from '@/pages/auth/auth-entry/model/use-google-auth-flow';
 import { useResolveAuthEmail } from '@/pages/auth/auth-entry/model/use-resolve-auth-email';
 import { GoogleLinkModal } from '@/pages/auth/auth-entry/ui/google-link-modal';
+import { LastLoginTooltip } from '@/pages/auth/auth-entry/ui/last-login-tooltip';
 
 type AuthEntryInput = z.input<typeof authEntrySchema>;
 type AuthEntryOutput = z.output<typeof authEntrySchema>;
+
+const EMAIL_TOOLTIP_ID = 'last-login-email-tooltip';
+const GOOGLE_TOOLTIP_ID = 'last-login-google-tooltip';
 
 function ExistingAccountForm({
   email,
@@ -53,7 +57,7 @@ function ExistingAccountForm({
     try {
       await authenticateLocal(email, password);
       trackClientEvent('login', { method: 'email' });
-      refreshSessionAfterLogin(queryClient);
+      refreshSessionAfterLogin(queryClient, 'email');
       router.replace(returnTo);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, '로그인 중 문제가 발생했어요.'));
@@ -135,6 +139,7 @@ export function AuthEntryForm({ returnTo = '/' }: { returnTo?: string }): JSX.El
   const router = useRouter();
   const [existingAccountEmail, setExistingAccountEmail] = useState<string>();
   const resolveEmailMutation = useResolveAuthEmail();
+  const lastLoginMethod = useLastLoginMethod();
   const {
     confirmGoogleLink,
     deferGoogleLink,
@@ -150,6 +155,9 @@ export function AuthEntryForm({ returnTo = '/' }: { returnTo?: string }): JSX.El
     onDeferLink: (email) => setExistingAccountEmail(email),
     returnTo,
   });
+  // 이메일 버튼 바로 위의 Google 오류 문구를 말풍선이 가리지 않게 한다.
+  const showsEmailTooltip = lastLoginMethod === 'email' && !googleErrorMessage;
+  const showsGoogleTooltip = lastLoginMethod === 'google';
   const googleButtonContainerRef = useRef<HTMLDivElement>(null);
   const isGoogleButtonDisabled =
     resolveEmailMutation.isPending || isGoogleAuthPending || !isGoogleReady;
@@ -222,24 +230,30 @@ export function AuthEntryForm({ returnTo = '/' }: { returnTo?: string }): JSX.El
                 {googleErrorMessage}
               </p>
             ) : null}
-            <Button
-              frame="cta"
-              tone="login"
-              type="submit"
-              disabled={resolveEmailMutation.isPending}
-            >
-              이메일로 시작하기
-            </Button>
-            <Flex className="relative min-h-[50px] w-full justify-center">
+            <LastLoginTooltip id={EMAIL_TOOLTIP_ID} visible={showsEmailTooltip}>
               <Button
-                frame="button"
-                tone="social"
-                type="button"
-                disabled={isGoogleButtonDisabled}
-                leftIcon={<GoogleLogo alt="" />}
+                frame="cta"
+                tone="login"
+                type="submit"
+                aria-describedby={showsEmailTooltip ? EMAIL_TOOLTIP_ID : undefined}
+                disabled={resolveEmailMutation.isPending}
               >
-                Google로 시작하기
+                이메일로 시작하기
               </Button>
+            </LastLoginTooltip>
+            <Flex className="relative min-h-[50px] w-full justify-center">
+              <LastLoginTooltip id={GOOGLE_TOOLTIP_ID} visible={showsGoogleTooltip}>
+                <Button
+                  frame="button"
+                  tone="social"
+                  type="button"
+                  aria-describedby={showsGoogleTooltip ? GOOGLE_TOOLTIP_ID : undefined}
+                  disabled={isGoogleButtonDisabled}
+                  leftIcon={<GoogleLogo alt="" />}
+                >
+                  Google로 시작하기
+                </Button>
+              </LastLoginTooltip>
               <div
                 ref={googleButtonContainerRef}
                 className={`absolute inset-0 z-10 flex w-full justify-center opacity-0 ${

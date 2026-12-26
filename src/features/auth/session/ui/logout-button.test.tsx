@@ -43,6 +43,7 @@ function renderLogoutButton() {
 
 describe('LogoutButton', () => {
   beforeEach(() => {
+    localStorage.clear();
     replaceMock.mockReset();
     refreshMock.mockReset();
     getAuthSessionMock.mockReset();
@@ -59,6 +60,17 @@ describe('LogoutButton', () => {
     expect(queryClient.getQueryData(authSessionQueryKey)).toEqual({ authenticated: false });
     expect(queryClient.getQueryData(myProfileQueryKey)).toBeUndefined();
     expect(refreshMock).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the last login method after logout', async () => {
+    localStorage.setItem('last-login-method', 'google');
+    logoutAuthSessionMock.mockResolvedValue();
+    renderLogoutButton();
+
+    fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/'));
+    expect(localStorage.getItem('last-login-method')).toBe('google');
   });
 
   it('keeps the user in place and displays an error when logout fails', async () => {

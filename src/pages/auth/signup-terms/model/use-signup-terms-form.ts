@@ -45,10 +45,10 @@ export function useSignupTermsForm(signupDraft: SignupTermsDraft) {
 
   const signupMutation = useMutation({
     mutationFn: submitSignup,
-    onSuccess: () => {
+    onSuccess: (_data, { method }) => {
       const returnTo = signupDraft.returnTo;
       signupCompletedRef.current = true;
-      refreshSessionAfterLogin(queryClient);
+      refreshSessionAfterLogin(queryClient, method);
       router.replace(returnTo);
     },
     onError: (error) => {
