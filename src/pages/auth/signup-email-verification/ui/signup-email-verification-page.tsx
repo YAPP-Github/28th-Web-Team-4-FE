@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-import { resolveAuthReturnPath } from '@/pages/auth/auth-entry/model/resolve-auth-return-path';
+import { resolveAuthReturnPath } from '@/shared/lib/auth/auth-return-path';
 import { signupEmailSchema } from '@/pages/auth/signup-email-verification/model/signup-email-verification-schema';
 
 import { SignupEmailVerificationForm } from './signup-email-verification-form';

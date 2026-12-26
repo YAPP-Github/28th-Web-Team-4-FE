@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { usePasswordRecoveryStore } from '@/features/auth/password-recovery';
 import { getAuthEmailMethods } from '@/pages/auth/auth-entry/api/resolve-auth-email';
 import { authenticateGoogle } from '@/pages/auth/auth-entry/api/authenticate-google';
 import { authenticateLocal } from '@/pages/auth/auth-entry/api/authenticate-local';
@@ -316,6 +317,22 @@ describe('AuthEntryPage', () => {
       expect(replaceMock).toHaveBeenCalledWith('/recommend/onboarding-87');
     });
     expect(trackMock).toHaveBeenCalledWith('login', { method: 'email' });
+  });
+
+  it.each([
+    [undefined, '/password-recovery'],
+    ['/recommend/onboarding-87', '/password-recovery?returnTo=%2Frecommend%2Fonboarding-87'],
+  ])('opens password recovery without putting the email in the URL: %s', async (returnTo, href) => {
+    const user = userEvent.setup();
+    getAuthEmailMethodsMock.mockResolvedValue(['LOCAL']);
+    renderAuthEntryPage(returnTo);
+
+    await user.type(screen.getByRole('textbox', { name: '이메일' }), 'member@example.com');
+    await user.click(screen.getByRole('button', { name: '이메일로 시작하기' }));
+    await user.click(await screen.findByRole('button', { name: '비밀번호를 잊으셨나요?' }));
+
+    expect(pushMock).toHaveBeenCalledExactlyOnceWith(href);
+    expect(usePasswordRecoveryStore.getState().email).toBe('member@example.com');
   });
 
   it('returns to email entry when the readonly account email is clicked', async () => {
