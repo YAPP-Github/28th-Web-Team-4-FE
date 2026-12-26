@@ -34,7 +34,7 @@ export function ChannelPreviewGallery({
 export function ChannelPreviewGalleryEmptyState(): JSX.Element {
   return (
     <Text as="p" variant="body-xl" className="text-text-medium">
-      등록된 광고 예시가 없습니다.
+      등록된 광고 예시가 없어요.
     </Text>
   );
 }

@@ -72,7 +72,7 @@ export function useGoogleAuthFlow({ onDeferLink, returnTo = '/' }: UseGoogleAuth
 
     if (!buttonContainer) {
       setIsGoogleReady(false);
-      setGoogleInitializationError('Google 로그인 버튼을 불러오지 못했습니다. 다시 시도해 주세요.');
+      setGoogleInitializationError('Google 로그인 버튼을 불러오지 못했어요. 다시 시도해 주세요.');
       return;
     }
 
@@ -142,7 +142,7 @@ export function useGoogleAuthFlow({ onDeferLink, returnTo = '/' }: UseGoogleAuth
       refreshSessionAfterLogin(queryClient, 'google');
       router.replace(returnTo);
     } catch (error) {
-      setGoogleLinkError(getApiErrorMessage(error, 'Google 계정을 연결하지 못했습니다.'));
+      setGoogleLinkError(getApiErrorMessage(error, 'Google 계정을 연결하지 못했어요.'));
       setIsGoogleLinkPending(false);
     }
   };
@@ -154,7 +154,7 @@ export function useGoogleAuthFlow({ onDeferLink, returnTo = '/' }: UseGoogleAuth
     googleErrorMessage:
       googleInitializationError ??
       (googleAuthMutation.error
-        ? getApiErrorMessage(googleAuthMutation.error, 'Google 인증 중 문제가 발생했습니다.')
+        ? getApiErrorMessage(googleAuthMutation.error, 'Google 인증 중 문제가 발생했어요.')
         : undefined),
     googleLinkError,
     googleLinkRequest,

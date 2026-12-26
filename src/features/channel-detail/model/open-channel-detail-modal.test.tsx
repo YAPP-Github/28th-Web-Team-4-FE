@@ -412,12 +412,12 @@ describe('openChannelDetailModal', () => {
 
     await user.click(screen.getByRole('tab', { name: '광고 상품' }));
     await waitFor(() => {
-      expect(screen.getByText('등록된 광고 상품이 없습니다.')).toBeVisible();
+      expect(screen.getByText('등록된 광고 상품이 없어요.')).toBeVisible();
     });
 
     await user.click(screen.getByRole('tab', { name: '광고 예시' }));
     await waitFor(() => {
-      expect(screen.getByText('등록된 광고 예시가 없습니다.')).toBeVisible();
+      expect(screen.getByText('등록된 광고 예시가 없어요.')).toBeVisible();
     });
   });
 });

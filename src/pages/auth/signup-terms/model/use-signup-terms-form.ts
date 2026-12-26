@@ -52,7 +52,7 @@ export function useSignupTermsForm(signupDraft: SignupTermsDraft) {
       router.replace(returnTo);
     },
     onError: (error) => {
-      setErrorMessage(getApiErrorMessage(error, '회원가입 중 문제가 발생했습니다.'));
+      setErrorMessage(getApiErrorMessage(error, '회원가입 중 문제가 발생했어요.'));
     },
   });
 

@@ -124,7 +124,7 @@ export function ChannelDetailSummaryPanel({
   if (paragraphs.length === 0 && keywords.length === 0 && recommendationReason === null) {
     return (
       <Text as="p" variant="body-xl" className="text-text-medium">
-        등록된 핵심 요약이 없습니다.
+        등록된 핵심 요약이 없어요.
       </Text>
     );
   }

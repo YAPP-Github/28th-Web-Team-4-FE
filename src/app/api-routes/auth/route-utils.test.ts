@@ -156,7 +156,7 @@ describe('auth BFF upstream errors', () => {
         success: false,
         error: {
           code: 'BFF-002',
-          message: '인증 서버 요청 중 문제가 발생했습니다.',
+          message: '인증 서버 요청 중 문제가 발생했어요.',
           fieldErrors: [],
         },
       });

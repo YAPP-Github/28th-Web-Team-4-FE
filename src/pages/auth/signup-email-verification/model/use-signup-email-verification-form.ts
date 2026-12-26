@@ -75,7 +75,7 @@ export function useSignupEmailVerificationForm(email: string, returnTo = '/') {
       sessionStorage.removeItem(getEmailCodeSentKey(sentEmail));
       dispatch({
         type: 'failed',
-        errorMessage: getApiErrorMessage(error, '인증 코드를 보내는 중 문제가 발생했습니다.'),
+        errorMessage: getApiErrorMessage(error, '인증 코드를 보내는 중 문제가 발생했어요.'),
       });
     },
   });
@@ -91,7 +91,7 @@ export function useSignupEmailVerificationForm(email: string, returnTo = '/') {
         errorMessage:
           getApiErrorCode(error) === 'AUTH-007'
             ? INVALID_OR_EXPIRED_CODE_MESSAGE
-            : getApiErrorMessage(error, '인증 코드를 확인하는 중 문제가 발생했습니다.'),
+            : getApiErrorMessage(error, '인증 코드를 확인하는 중 문제가 발생했어요.'),
       });
     },
   });
@@ -105,7 +105,7 @@ export function useSignupEmailVerificationForm(email: string, returnTo = '/') {
     onError: (error) => {
       dispatch({
         type: 'failed',
-        errorMessage: getApiErrorMessage(error, '인증 코드를 다시 보내는 중 문제가 발생했습니다.'),
+        errorMessage: getApiErrorMessage(error, '인증 코드를 다시 보내는 중 문제가 발생했어요.'),
       });
     },
   });

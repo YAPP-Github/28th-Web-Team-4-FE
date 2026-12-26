@@ -17,7 +17,7 @@ import { showToast, showWarningToast } from '@/shared/ui/toast';
 import { SimulatorSaveServiceNameModal } from './simulator-save-service-name-modal';
 
 const SAVE_SIMULATION_ERROR_TOAST_ID = 'simulator-save-error';
-const SAVE_SIMULATION_ERROR_MESSAGE = '시뮬레이션 결과 저장 중 문제가 발생했습니다.';
+const SAVE_SIMULATION_ERROR_MESSAGE = '시뮬레이션 결과 저장 중 문제가 발생했어요.';
 const SAVE_SIMULATION_SUCCESS_TOAST_ID = 'simulator-save-success';
 const SAVE_SIMULATION_SUCCESS_MESSAGE = '마이페이지에 결과를 저장했어요';
 type SaveSimulationButtonStatus = ResultSaveButtonStatus;

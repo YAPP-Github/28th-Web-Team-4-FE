@@ -22,8 +22,8 @@ type RecommendResultSaveActionProps = {
 };
 
 const SAVE_RECOMMENDATION_ERROR_TOAST_ID = 'recommend-result-save-error';
-const SAVE_RECOMMENDATION_ERROR_MESSAGE = '추천 결과 저장 중 문제가 발생했습니다.';
-const MIGRATE_RECOMMENDATION_ERROR_MESSAGE = '로그인 계정에 추천 결과를 연결하지 못했습니다.';
+const SAVE_RECOMMENDATION_ERROR_MESSAGE = '추천 결과 저장 중 문제가 발생했어요.';
+const MIGRATE_RECOMMENDATION_ERROR_MESSAGE = '로그인 계정에 추천 결과를 연결하지 못했어요.';
 type SaveRecommendationButtonStatus = ResultSaveButtonStatus;
 
 function getSaveRecommendationButtonStatus({
