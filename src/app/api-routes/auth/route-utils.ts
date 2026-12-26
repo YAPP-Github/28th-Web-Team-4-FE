@@ -39,7 +39,7 @@ export function forbiddenMutationResponse(): Response {
       success: false,
       error: {
         code: 'BFF-001',
-        message: '허용되지 않은 요청 출처입니다.',
+        message: '허용되지 않은 요청 출처예요.',
         fieldErrors: [],
       },
     },
@@ -53,7 +53,7 @@ export function invalidRequestResponse(): Response {
       success: false,
       error: {
         code: 'C-001',
-        message: '요청 형식이 올바르지 않습니다.',
+        message: '요청 형식이 올바르지 않아요.',
         fieldErrors: [],
       },
     },
@@ -87,7 +87,7 @@ export function upstreamErrorResponse(
       success: false,
       error: {
         code: 'BFF-002',
-        message: '인증 서버 요청 중 문제가 발생했습니다.',
+        message: '인증 서버 요청 중 문제가 발생했어요.',
         fieldErrors: [],
       },
     },

@@ -56,7 +56,7 @@ function ExistingAccountForm({
       refreshSessionAfterLogin(queryClient);
       router.replace(returnTo);
     } catch (error) {
-      setErrorMessage(getApiErrorMessage(error, '로그인 중 문제가 발생했습니다.'));
+      setErrorMessage(getApiErrorMessage(error, '로그인 중 문제가 발생했어요.'));
       setIsPending(false);
     }
   };
@@ -191,7 +191,7 @@ export function AuthEntryForm({ returnTo = '/' }: { returnTo?: string }): JSX.El
       },
       onError: (error: unknown) => {
         setError('email', {
-          message: getApiErrorMessage(error, '이메일을 확인하는 중 문제가 발생했습니다.'),
+          message: getApiErrorMessage(error, '이메일을 확인하는 중 문제가 발생했어요.'),
           type: 'server',
         });
       },

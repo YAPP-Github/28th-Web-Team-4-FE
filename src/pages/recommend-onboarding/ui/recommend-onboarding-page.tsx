@@ -123,7 +123,7 @@ export function RecommendOnboardingPage({
           error_code: getAnalyticsErrorCode(error),
         },
       });
-      showWarningToast(getApiErrorMessage(error, '온보딩 제출 중 문제가 발생했습니다.'), {
+      showWarningToast(getApiErrorMessage(error, '온보딩 제출 중 문제가 발생했어요.'), {
         id: 'recommend-onboarding-submit-error',
       });
     },

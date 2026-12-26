@@ -77,7 +77,7 @@ describe('ChannelDetailProductsPanel', () => {
   it('등록된 상품이 없으면 빈 상태 문구를 표시한다', () => {
     render(<ChannelDetailProductsPanel channel={{ ...BASE_CHANNEL, products: [] }} />);
 
-    expect(screen.getByText('등록된 광고 상품이 없습니다.')).toBeVisible();
+    expect(screen.getByText('등록된 광고 상품이 없어요.')).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

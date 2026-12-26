@@ -112,6 +112,6 @@ describe('ChannelDetailSummaryPanel', () => {
       />,
     );
 
-    expect(screen.getByText('등록된 핵심 요약이 없습니다.')).toBeVisible();
+    expect(screen.getByText('등록된 핵심 요약이 없어요.')).toBeVisible();
   });
 });
