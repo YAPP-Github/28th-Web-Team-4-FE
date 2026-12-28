@@ -27,7 +27,8 @@ type RecommendedChannelCardProps = {
   locked?: boolean;
   imageLoading?: ImageProps['loading'];
   onOpenDetail: (channel: RecommendedChannel) => void;
-  onToggleSelection: (channelId: string) => void;
+  /** 생략하면 비교 선택 UI가 없는 읽기 전용 카드로 표시한다. */
+  onToggleSelection?: (channelId: string) => void;
 };
 
 export function RecommendedChannelCard({
@@ -39,6 +40,7 @@ export function RecommendedChannelCard({
   onOpenDetail,
   onToggleSelection,
 }: RecommendedChannelCardProps): JSX.Element {
+  const selectable = onToggleSelection !== undefined;
   const [failedThumbnailSrc, setFailedThumbnailSrc] = useState<string | null>(null);
   const thumbnailSrc =
     failedThumbnailSrc === channel.thumbnailSrc && channel.thumbnailFallbackSrc
@@ -63,6 +65,7 @@ export function RecommendedChannelCard({
         'group relative h-full w-full max-w-[282px] overflow-visible rounded-[var(--radius-l)]',
         !locked && 'motion-safe:shadow-[0_12px_28px_0_rgba(46,46,51,0.10)]',
         !locked &&
+          selectable &&
           'cursor-pointer motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:focus-within:-translate-y-1 motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-[0_12px_28px_0_rgba(46,46,51,0.10)]',
         'max-sm:max-w-[min(282px,calc(100%_-_80px))]',
       )}
@@ -89,7 +92,7 @@ export function RecommendedChannelCard({
         </Box>
       ) : null}
 
-      {!locked && (
+      {!locked && selectable && (
         <button
           type="button"
           role="checkbox"
@@ -121,16 +124,18 @@ export function RecommendedChannelCard({
             <Badge frame="indicator" tone={matchBadgeTone} className="left-020 top-018 absolute">
               적합도 {channel.matchRate}%
             </Badge>
-            <Center
-              aria-hidden
-              data-testid="recommend-channel-select-indicator"
-              className={cn(
-                'top-018 right-020 absolute size-020 rounded-full motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
-                selected ? 'bg-sys-primary-default' : 'bg-icon-low',
-              )}
-            >
-              <Check className="text-text-lowest size-014" strokeWidth={2.4} />
-            </Center>
+            {selectable && (
+              <Center
+                aria-hidden
+                data-testid="recommend-channel-select-indicator"
+                className={cn(
+                  'top-018 right-020 absolute size-020 rounded-full motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+                  selected ? 'bg-sys-primary-default' : 'bg-icon-low',
+                )}
+              >
+                <Check className="text-text-lowest size-014" strokeWidth={2.4} />
+              </Center>
+            )}
           </Box>
 
           <VStack
@@ -198,15 +203,17 @@ export function RecommendedChannelCard({
           </VStack>
         </Stack>
 
-        <Box
-          aria-hidden
-          data-testid="recommend-channel-selection-outline"
-          className={cn(
-            'pointer-events-none absolute inset-0 z-20 rounded-[var(--radius-l)] shadow-[inset_0_0_0_2px_var(--color-outline-selected)]',
-            'motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
-            selected ? 'opacity-100' : 'opacity-0',
-          )}
-        />
+        {selectable && (
+          <Box
+            aria-hidden
+            data-testid="recommend-channel-selection-outline"
+            className={cn(
+              'pointer-events-none absolute inset-0 z-20 rounded-[var(--radius-l)] shadow-[inset_0_0_0_2px_var(--color-outline-selected)]',
+              'motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+              selected ? 'opacity-100' : 'opacity-0',
+            )}
+          />
+        )}
 
         {locked && <RecommendedChannelLockOverlay />}
       </Stack>

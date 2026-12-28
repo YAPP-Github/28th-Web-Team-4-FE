@@ -20,7 +20,8 @@ type RecommendedChannelCarouselProps = {
   selectedChannelIds: readonly string[];
   isGuest?: boolean;
   onOpenDetail: (channel: RecommendedChannel) => void;
-  onToggleSelection: (channelId: string) => void;
+  /** 생략하면 비교 선택 UI가 없는 읽기 전용 카드로 표시한다. */
+  onToggleSelection?: (channelId: string) => void;
 };
 
 type CarouselArrowDirection = 'previous' | 'next';

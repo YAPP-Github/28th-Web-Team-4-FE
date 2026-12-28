@@ -120,7 +120,7 @@ import { Analytics } from '@/shared/lib/analytics/analytics';
 | PostHog 공통 속성 | 의미 |
 | --- | --- |
 | `attempt_id` | 유효한 클릭마다 시작한 시도를 식별하는 무작위 UUID. 같은 전환의 모든 이벤트에서 공유한다. |
-| `entry_point` | 전체 비교는 `compare`, 일반·저장된 추천 결과는 `recommend` |
+| `entry_point` | 전체 비교는 `compare`, 추천 결과는 `recommend` |
 | `variant` | 기준값은 `before`, 비교 링크 대기 표시는 `feedback`이다. 이후 단계는 `skeleton`, `route_prefetch`, `after`로 구분한다. |
 | `duration_ms` | 첫 유효한 이동 핸들러 진입 시점부터 `performance.now()`로 계산한 누적 밀리초. 숫자로 반올림하며 시작 값은 0이다. |
 
@@ -222,8 +222,8 @@ PostHog는 `instrumentation-client.ts`에서 초기화하고 `loaded` 콜백으�
 ### 추천 결과와 채널 상세
 
 - `recommendation_view`는 신규 추천 결과의 헤더가 500ms 이상 보였을 때 한 번 기록한다. 저장 추천 상세는 포함하지 않는다. 결과 목록 재조회로 중복 기록하지 않는다.
-- 비교 선택은 `recommendation_compare_add`, `recommendation_compare_remove`, `recommendation_compare_limit_reach`로 구분한다. `channel_id`는 API 채널 카탈로그 ID, `rank`는 목록의 1부터 시작하는 위치, `selected_count`는 동작 후 선택 수다. 저장 추천에서 열었으면 `entry_point=saved_result`다. 선택만으로 기존 `channel_comparison_started`는 보내지 않는다.
-- `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다.
+- 비교 선택은 `recommendation_compare_add`, `recommendation_compare_remove`, `recommendation_compare_limit_reach`로 구분한다. `channel_id`는 API 채널 카탈로그 ID, `rank`는 목록의 1부터 시작하는 위치, `selected_count`는 동작 후 선택 수다. 저장 추천 상세는 읽기 전용이라 이 이벤트를 보내지 않는다. 선택만으로 기존 `channel_comparison_started`는 보내지 않는다.
+- `channel_detail_view`와 `channel_detail_tab_view`는 상세 조회가 성공한 뒤 현재 탭 내용의 노출을 확인한다. 로딩·오류 상태와 잠금 카드는 제외한다. 채널 상세는 모달을 열 때 한 번, 탭은 선택해 노출될 때마다 기록한다. 저장 추천에서 열었으면 `entry_point=saved_result`다.
 - 추천 헤더와 상세 패널은 `useVisibleContent`로 화면에 표시 가능한 면적을 기준으로 측정한다. 모달에서 첫 노출이 확인되면 상세 이벤트를 탭 이벤트보다 먼저 기록한다. 탭을 바꾸면 이전 패널의 퇴장 애니메이션 중에는 측정하지 않는다.
 
 ### 저장 결과 재열람 계측

@@ -4,7 +4,6 @@ import { channels, onboardingId } from './fixture.mts';
 export const entryPaths = {
   compare: '/compare',
   recommend: `/recommend/${onboardingId}`,
-  saved: '/recommend/saved/saved-sample',
 };
 
 export type Entry = keyof typeof entryPaths;

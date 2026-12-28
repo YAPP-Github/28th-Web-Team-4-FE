@@ -17,6 +17,7 @@ import { server } from '@/shared/api/mocks/server';
 import type { RecommendedChannel } from '@/pages/recommend-result/model/recommended-channels';
 
 import { RecommendResultPage, RecommendResultWithRecommendations } from './recommend-result-page';
+import { RecommendSavedResultPage } from './recommend-saved-result-page';
 
 const { pushMock, showWarningToastMock, trackMock } = vi.hoisted(() => ({
   trackMock: vi.fn<(event: string, properties: Record<string, unknown>) => void>(),
@@ -303,57 +304,56 @@ describe('RecommendResultPage', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['recommendation', 'saved_result'] as const)(
-    '%s에서 선택 추가·제거·초과를 실제 결과대로 기록한다',
-    async (source) => {
-      const user = userEvent.setup();
-      renderWithProviders(<RecommendResultPage headerAction={null} analyticsSource={source} />);
-      const boxes = screen.getAllByRole('checkbox', { name: /비교 목록 선택/ });
-      await user.click(boxes[0]);
-      await user.click(boxes[1]);
-      await user.click(boxes[2]);
-      await user.click(boxes[3]);
-      await user.click(boxes[0]);
-      expect(capture.mock.calls.map(([event]) => event.name)).toEqual([
-        'recommendation_compare_add',
-        'recommendation_compare_add',
-        'recommendation_compare_add',
-        'recommendation_compare_limit_reach',
-        'recommendation_compare_remove',
-      ]);
-      expect(capture).toHaveBeenNthCalledWith(1, {
-        name: 'recommendation_compare_add',
-        properties: {
-          channel_id: 'naver-search-ad',
-          rank: 1,
-          selected_count: 1,
-          entry_point: source,
-          is_logged_in: true,
-        },
-      });
-      expect(capture).toHaveBeenNthCalledWith(4, {
-        name: 'recommendation_compare_limit_reach',
-        properties: {
-          channel_id: 'meta-ad',
-          rank: 4,
-          selected_count: 3,
-          entry_point: source,
-          is_logged_in: true,
-        },
-      });
-      expect(capture).toHaveBeenNthCalledWith(5, {
-        name: 'recommendation_compare_remove',
-        properties: {
-          channel_id: 'naver-search-ad',
-          rank: 1,
-          selected_count: 2,
-          entry_point: source,
-          is_logged_in: true,
-        },
-      });
-      expect(pushMock).not.toHaveBeenCalled();
-    },
-  );
+  it('선택 추가·제거·초과를 실제 결과대로 기록한다', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <RecommendResultPage headerAction={null} analyticsSource="recommendation" />,
+    );
+    const boxes = screen.getAllByRole('checkbox', { name: /비교 목록 선택/ });
+    await user.click(boxes[0]);
+    await user.click(boxes[1]);
+    await user.click(boxes[2]);
+    await user.click(boxes[3]);
+    await user.click(boxes[0]);
+    expect(capture.mock.calls.map(([event]) => event.name)).toEqual([
+      'recommendation_compare_add',
+      'recommendation_compare_add',
+      'recommendation_compare_add',
+      'recommendation_compare_limit_reach',
+      'recommendation_compare_remove',
+    ]);
+    expect(capture).toHaveBeenNthCalledWith(1, {
+      name: 'recommendation_compare_add',
+      properties: {
+        channel_id: 'naver-search-ad',
+        rank: 1,
+        selected_count: 1,
+        entry_point: 'recommendation',
+        is_logged_in: true,
+      },
+    });
+    expect(capture).toHaveBeenNthCalledWith(4, {
+      name: 'recommendation_compare_limit_reach',
+      properties: {
+        channel_id: 'meta-ad',
+        rank: 4,
+        selected_count: 3,
+        entry_point: 'recommendation',
+        is_logged_in: true,
+      },
+    });
+    expect(capture).toHaveBeenNthCalledWith(5, {
+      name: 'recommendation_compare_remove',
+      properties: {
+        channel_id: 'naver-search-ad',
+        rank: 1,
+        selected_count: 2,
+        entry_point: 'recommendation',
+        is_logged_in: true,
+      },
+    });
+    expect(pushMock).not.toHaveBeenCalled();
+  });
 
   it('starts with a disabled 0/3 comparison CTA', () => {
     renderRecommendResultPage();
@@ -854,5 +854,34 @@ describe('RecommendResultPage', () => {
     await screen.findByRole('dialog', { name: '네이버 검색 광고' });
     expect(detailRequestUrl?.searchParams.get('onboardingId')).toBe('onboarding-authenticated');
     expect(recommendationRequestCount).toBe(1);
+  });
+});
+
+describe('RecommendSavedResultPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('비교 선택과 CTA 없이 저장된 추천을 보여주고 채널 상세는 열 수 있다', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(/\/api\/v1\/recommendations\/saved-1$/, () =>
+        HttpResponse.json({ success: true, data: apiRecommendations }),
+      ),
+    );
+    mockChannelDetail();
+    renderWithProviders(<RecommendSavedResultPage recommendationId="saved-1" />);
+
+    const card = await screen.findByRole('article', { name: '네이버 검색 광고' });
+    expect(within(card).getByText('적합도 88%')).toBeInTheDocument();
+    expect(screen.queryByText(/추천받은 채널로 비교하기/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /비교하기/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /비교하기/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recommend-channel-select-indicator')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recommend-channel-selection-outline')).not.toBeInTheDocument();
+
+    await user.click(within(card).getByRole('button', { name: '네이버 검색 광고 상세 정보 열기' }));
+    expect(await screen.findByRole('dialog', { name: '네이버 검색 광고' })).toBeVisible();
   });
 });
