@@ -4,6 +4,7 @@ import { useRef, useState, type JSX } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
+import { RecommendOnboardingCompletion } from '@/features/ad-onboarding/ui/recommend-onboarding-completion';
 import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
 import {
   getOnboardingFailureStage,
@@ -22,7 +23,7 @@ import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
 import { ANALYTICS_EVENTS } from '@/shared/lib/analytics/events';
 import { trackClientEvent } from '@/shared/lib/analytics/track-client';
 import { Bubble } from '@/shared/ui/bubble';
-import { Box } from '@/shared/ui/layout/box';
+import { Grid } from '@/shared/ui/layout/grid';
 import { Stack } from '@/shared/ui/layout/stack';
 import { Text } from '@/shared/ui/text';
 import { showWarningToast } from '@/shared/ui/toast';
@@ -140,33 +141,38 @@ export function RecommendOnboardingPage({
     return true;
   };
 
+  // 파일 업로드 실패 시 선택한 파일과 답변을 그대로 복원하도록 폼을 유지한다.
+  const completing = submitMutation.isPending || submitMutation.isSuccess;
   return (
-    <Stack className="min-h-0 flex-1 overflow-clip">
-      <RecommendOnboardingSubHeader currentStep={currentStep} />
+    <>
+      {completing && <RecommendOnboardingCompletion />}
+      <Stack hidden={completing} className="min-h-0 flex-1 overflow-clip">
+        <RecommendOnboardingSubHeader currentStep={currentStep} />
 
-      <main
-        ref={scrollContainerRef}
-        className="bg-surface-background-default px-016 py-024 sm:px-032 min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] lg:px-120"
-      >
-        <Box className="mx-auto w-full max-w-[1200px] lg:grid lg:grid-cols-[204px_minmax(0,792px)_1fr]">
-          <Stack className="gap-024 w-full lg:col-start-2">
-            <Bubble className="max-w-[282px]">
-              <Text as="h1" variant="subtitle-xl" className="whitespace-pre-line">
-                {'안녕하세요!\n딱 맞는 광고 채널을 추천해 드릴게요.'}
-              </Text>
-            </Bubble>
+        <main
+          ref={scrollContainerRef}
+          className="bg-surface-background-default px-016 py-024 sm:px-032 min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] lg:px-120"
+        >
+          <Grid className="mx-auto w-full max-w-[1200px] grid-cols-1 lg:grid-cols-[204px_minmax(0,792px)_1fr]">
+            <Stack className="gap-024 w-full lg:col-start-2">
+              <Bubble className="max-w-[282px]">
+                <Text as="h1" variant="subtitle-xl" className="whitespace-pre-line">
+                  {'안녕하세요!\n딱 맞는 광고 채널을 추천해 드릴게요.'}
+                </Text>
+              </Bubble>
 
-            <RecommendOnboardingFlow
-              initialDraft={initialDraft}
-              serviceNamePrefilled={Boolean(initialServiceName)}
-              scrollContainerRef={scrollContainerRef}
-              currentStep={currentStep}
-              onStepChange={setCurrentStep}
-              onComplete={handleComplete}
-            />
-          </Stack>
-        </Box>
-      </main>
-    </Stack>
+              <RecommendOnboardingFlow
+                initialDraft={initialDraft}
+                serviceNamePrefilled={Boolean(initialServiceName)}
+                scrollContainerRef={scrollContainerRef}
+                currentStep={currentStep}
+                onStepChange={setCurrentStep}
+                onComplete={handleComplete}
+              />
+            </Stack>
+          </Grid>
+        </main>
+      </Stack>
+    </>
   );
 }

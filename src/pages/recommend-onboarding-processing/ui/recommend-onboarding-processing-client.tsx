@@ -1,23 +1,17 @@
 'use client';
 
-import { type JSX } from 'react';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { redirect } from 'next/navigation';
+import dynamic from 'next/dynamic';
 
-import { getRecommendationsOptions } from '@/shared/api/generated/@tanstack/react-query.gen';
+import { RecommendOnboardingCompletion } from '@/features/ad-onboarding/ui/recommend-onboarding-completion';
 
-type RecommendOnboardingProcessingClientProps = {
-  onboardingId: string;
-};
-
-export function RecommendOnboardingProcessingClient({
-  onboardingId,
-}: RecommendOnboardingProcessingClientProps): JSX.Element {
-  useSuspenseQuery(
-    getRecommendationsOptions({
-      query: { onboardingId },
-    }),
-  );
-
-  redirect(`/recommend/${onboardingId}`);
-}
+/** 첫 조회부터 브라우저 캐시를 사용해 결과 페이지에서 같은 응답을 읽는다. */
+export const RecommendOnboardingProcessingClient = dynamic(
+  () =>
+    import('./recommend-onboarding-processing-query').then(
+      (module) => module.RecommendOnboardingProcessingQuery,
+    ),
+  {
+    ssr: false,
+    loading: () => <RecommendOnboardingCompletion />,
+  },
+);
