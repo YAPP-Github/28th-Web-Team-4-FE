@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type JSX, type ReactNode } from 'react';
+import { Field } from '@base-ui/react/field';
 import { RotateCcw } from 'lucide-react';
 
 import {
@@ -14,6 +15,7 @@ import {
   clampBudgetMinAmount,
   commitBudgetInputValue,
   getBudgetInputValue,
+  isBudgetRangeEmpty,
   snapBudgetAmount,
 } from '@/features/ad-onboarding/lib/budget-snap';
 import type { BudgetInputRange } from '@/features/ad-onboarding/model/budget-range-input';
@@ -50,6 +52,11 @@ const CAMPAIGN_PERIOD_OPTIONS = toDropdownOptions(
     label: normalizeCampaignPeriodLabel(option.label),
   })),
 );
+
+const APP_ONLY_AD_GOAL_TOPICS: Readonly<Record<string, string>> = {
+  '앱 설치': "'앱 설치'는",
+  '인앱 구매·행동': "'인앱 구매·행동'은",
+};
 
 type MyAdsConditionEditModalProps = {
   initialValues?: MyAdsConditionEditValues;
@@ -100,8 +107,18 @@ export function MyAdsConditionEditModal({
     ageRange: getAgeRangeValues(initialValues.ageRange),
   }));
 
+  // 고른 목표는 values에 그대로 두어, 앱 서비스 형태로 되돌리면 다시 선택된 상태가 되게 한다.
+  const adGoalError = getAdGoalError(values.serviceType, values.adGoal);
+  // 단계에 없는 저장값도 화면에는 보정되어 보이므로, 보이는 금액을 기준으로 판단한다.
+  const isBudgetEmpty = isBudgetRangeEmpty({
+    minAmount: snapBudgetAmount(Number(values.minBudget)),
+    maxAmount: snapBudgetAmount(Number(values.maxBudget)),
+  });
+  const isSaveDisabled =
+    isPending || values.ageRange.length === 0 || adGoalError !== undefined || isBudgetEmpty;
+
   const handleSave = (): void => {
-    if (isPending || values.ageRange.length === 0) {
+    if (isSaveDisabled) {
       return;
     }
 
@@ -113,17 +130,6 @@ export function MyAdsConditionEditModal({
     value: MyAdsConditionFormValues[Key],
   ): void => {
     setValues((currentValues) => ({ ...currentValues, [key]: value }));
-  };
-
-  const updateServiceType = (serviceType: string): void => {
-    setValues((currentValues) => ({
-      ...currentValues,
-      serviceType,
-      adGoal:
-        isAppServiceType(serviceType) || !isAppOnlyAdGoal(currentValues.adGoal)
-          ? currentValues.adGoal
-          : '구매 전환',
-    }));
   };
 
   return (
@@ -160,7 +166,7 @@ export function MyAdsConditionEditModal({
               label="서비스 형태"
               value={values.serviceType}
               options={SERVICE_TYPE_OPTIONS}
-              onValueChange={updateServiceType}
+              onValueChange={(value) => updateValue('serviceType', value)}
             />
             <AgeRangeField
               label="주요 연령대"
@@ -169,7 +175,8 @@ export function MyAdsConditionEditModal({
             />
             <ConditionDropdownField
               label="광고 목표"
-              value={values.adGoal}
+              value={adGoalError === undefined ? values.adGoal : null}
+              error={adGoalError}
               options={getAdGoalOptions(values.serviceType)}
               renderValue={(value) => value}
               onValueChange={(value) => updateValue('adGoal', value)}
@@ -177,6 +184,7 @@ export function MyAdsConditionEditModal({
             <BudgetField
               minBudget={values.minBudget}
               maxBudget={values.maxBudget}
+              error={isBudgetEmpty}
               onMinBudgetChange={(value) => updateValue('minBudget', value)}
               onMaxBudgetChange={(value) => updateValue('maxBudget', value)}
             />
@@ -210,7 +218,7 @@ export function MyAdsConditionEditModal({
             size="m"
             className="h-12 flex-1"
             type="button"
-            disabled={isPending || values.ageRange.length === 0}
+            disabled={isSaveDisabled}
             onClick={handleSave}
           >
             {isPending ? '저장 중...' : '저장하기'}
@@ -265,17 +273,22 @@ function ConditionDropdownField({
   label,
   value,
   options,
+  error,
   renderValue,
   onValueChange,
 }: {
   label: string;
-  value: string;
+  value: string | null;
   options: readonly DropdownOption[];
+  error?: string;
   renderValue?: (value: string) => ReactNode;
   onValueChange: (value: string) => void;
 }): JSX.Element {
   return (
-    <Stack className="gap-008 w-full items-start">
+    <Field.Root
+      invalid={error !== undefined}
+      render={<Stack className="gap-008 w-full items-start" />}
+    >
       <Text variant="body-xl" className="text-text-medium">
         {label}
       </Text>
@@ -289,9 +302,19 @@ function ConditionDropdownField({
         }}
         placeholder="선택해 주세요"
         triggerAriaLabel={label}
-        renderValue={renderValue}
+        // renderValue를 넘기면 빈 값에도 호출되어 placeholder가 표시되지 않는다.
+        renderValue={value === null ? undefined : renderValue}
       />
-    </Stack>
+      {error ? (
+        <Field.Error
+          match
+          role="alert"
+          render={<Text variant="body-sm" className="text-sys-error-default" />}
+        >
+          {error}
+        </Field.Error>
+      ) : null}
+    </Field.Root>
   );
 }
 
@@ -332,8 +355,16 @@ function isAppServiceType(serviceType: string): boolean {
   return serviceType === '모바일 앱' || serviceType === '앱 + 웹 모두';
 }
 
-function isAppOnlyAdGoal(adGoal: string): boolean {
-  return adGoal === '앱 설치' || adGoal === '인앱 구매·행동';
+function getAdGoalError(serviceType: string, adGoal: string): string | undefined {
+  const goalTopic = APP_ONLY_AD_GOAL_TOPICS[adGoal];
+
+  if (!goalTopic || isAppServiceType(serviceType)) {
+    return undefined;
+  }
+
+  const serviceName = serviceType === '기타' ? '기타 서비스' : serviceType;
+
+  return `${goalTopic} ${serviceName}에서 선택할 수 없어요. 광고 목표를 다시 선택해 주세요.`;
 }
 
 function normalizeCampaignPeriodLabel(label: string): string {
@@ -343,11 +374,13 @@ function normalizeCampaignPeriodLabel(label: string): string {
 function BudgetField({
   minBudget,
   maxBudget,
+  error,
   onMinBudgetChange,
   onMaxBudgetChange,
 }: {
   minBudget: string;
   maxBudget: string;
+  error: boolean;
   onMinBudgetChange: (value: string) => void;
   onMaxBudgetChange: (value: string) => void;
 }): JSX.Element {
@@ -376,6 +409,7 @@ function BudgetField({
       <BudgetRangeControl
         range={budgetState.range}
         inputRange={budgetState.inputRange}
+        error={error}
         onMinInputValueChange={(value) => updateInputRange('minInputValue', value)}
         onMaxInputValueChange={(value) => updateInputRange('maxInputValue', value)}
         onMinInputValueCommit={(value) => {
