@@ -1,3 +1,4 @@
+import { BUDGET_STEP_LIST, formatBudgetRange } from '@/features/ad-onboarding/lib/budget-snap';
 import type {
   MyOnboardingTagResponse,
   PageResponseChannelComparisonSummaryResponse,
@@ -25,6 +26,14 @@ const BASE_ONBOARDING_TAG: MyOnboardingTagResponse = {
   adExperience: 'EXPERIENCED',
 };
 
+/** 온보딩에서 고를 수 있는 모든 최소·최대 예산 조합. */
+const ONBOARDING_BUDGET_RANGES = BUDGET_STEP_LIST.flatMap(({ amount: minAmount }) =>
+  BUDGET_STEP_LIST.filter(({ amount }) => amount >= minAmount).map(({ amount: maxAmount }) => ({
+    minAmount,
+    maxAmount,
+  })),
+);
+
 describe('createMyAdsCondition', () => {
   it('returns no condition when the user has no onboarding', () => {
     expect(createMyAdsCondition({ ...BASE_ONBOARDING_TAG, hasOnboarding: false })).toBeUndefined();
@@ -32,7 +41,7 @@ describe('createMyAdsCondition', () => {
 
   it('maps API onboarding values to the condition card labels', () => {
     expect(createMyAdsCondition(BASE_ONBOARDING_TAG)).toEqual({
-      tags: ['쇼핑·커머스', '웹 서비스', '30~40대', '구매 전환', '총 50만 원~500만 원', '1개월'],
+      tags: ['쇼핑·커머스', '웹 서비스', '30~40대', '구매 전환', '50만 원~500만 원', '1개월'],
     });
   });
 
@@ -44,6 +53,37 @@ describe('createMyAdsCondition', () => {
       })?.tags[2],
     ).toBe('잘 모르겠어요');
   });
+
+  it.each([
+    { label: '최소 0원', budgetMin: 0, budgetMax: 2_000_000, expected: '0원~200만 원' },
+    { label: '최소·최대 동일', budgetMin: 500_000, budgetMax: 500_000, expected: '50만 원' },
+    { label: '모두 0원', budgetMin: 0, budgetMax: 0, expected: '0원' },
+    { label: '최소 없음', budgetMin: null, budgetMax: 2_000_000, expected: '200만 원' },
+    { label: '최대 없음', budgetMin: 0, budgetMax: null, expected: '예산 미정' },
+    {
+      label: '만원 단위가 아닌 금액',
+      budgetMin: 15_000,
+      budgetMax: 10_000_000,
+      expected: '15,000원~1,000만 원',
+    },
+  ])('formats the budget tag: $label', ({ budgetMin, budgetMax, expected }) => {
+    expect(createMyAdsCondition({ ...BASE_ONBOARDING_TAG, budgetMin, budgetMax })?.tags[4]).toBe(
+      expected,
+    );
+  });
+
+  it.each(ONBOARDING_BUDGET_RANGES)(
+    'formats the budget step range $minAmount~$maxAmount the same way as onboarding',
+    (range) => {
+      expect(
+        createMyAdsCondition({
+          ...BASE_ONBOARDING_TAG,
+          budgetMin: range.minAmount,
+          budgetMax: range.maxAmount,
+        })?.tags[4],
+      ).toBe(formatBudgetRange(range));
+    },
+  );
 });
 
 describe('createSavedRecommendations', () => {

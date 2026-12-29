@@ -70,11 +70,17 @@ type MyAdsConditionFormValues = Omit<MyAdsConditionEditValues, 'ageRange'> & {
   ageRange: AgeRangeId[];
 };
 
+/** '200만 원', '0원'처럼 숫자로 시작하는 금액. '회원가입'의 '원'은 일치하지 않는다. */
+const BUDGET_AMOUNT_PATTERN = /(\d[\d,]*)\s*(만)?\s*원/;
+
+/** 마이페이지 광고 조건 태그를 수정 폼 값으로 변환한다. 예산은 만원 단위 문자열이다. */
 export function createMyAdsConditionEditValues(tags: readonly string[]): MyAdsConditionEditValues {
   const normalizedTags = tags.map((tag) => tag.replace(/^#/, ''));
-  const budgetTag = normalizedTags.find((tag) => tag.includes('만 원'));
+  const budgetTag = normalizedTags.find((tag) => BUDGET_AMOUNT_PATTERN.test(tag));
   const budgetValues = budgetTag
-    ? [...budgetTag.matchAll(/([\d,]+)\s*만\s*원/g)].map((match) => match[1].replaceAll(',', ''))
+    ? [...budgetTag.matchAll(new RegExp(BUDGET_AMOUNT_PATTERN, 'g'))].map(([, amount, manUnit]) =>
+        toBudgetInputText(amount, manUnit !== undefined),
+      )
     : [];
   // 금액이 하나인 태그는 최소·최대가 같다는 뜻이다.
   const minBudget = budgetValues.at(0);
@@ -93,6 +99,12 @@ export function createMyAdsConditionEditValues(tags: readonly string[]): MyAdsCo
       ? normalizeCampaignPeriodLabel(normalizedTags[5])
       : DEFAULT_MY_ADS_CONDITION_EDIT_VALUES.campaignPeriod,
   };
+}
+
+function toBudgetInputText(amount: string, isManUnit: boolean): string {
+  const value = Number(amount.replaceAll(',', ''));
+
+  return String(isManUnit ? value : value / 10_000);
 }
 
 export function MyAdsConditionEditModal({

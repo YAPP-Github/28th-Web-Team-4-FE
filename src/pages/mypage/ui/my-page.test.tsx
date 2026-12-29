@@ -427,7 +427,7 @@ describe('MyPage', () => {
   it('renders the ad conditions and saved recommendations when onboarding exists', () => {
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
       savedRecommendations: [
         {
@@ -485,7 +485,7 @@ describe('MyPage', () => {
     expect(screen.getByText('#웹 서비스')).toBeVisible();
     expect(screen.getByText('#30~40대')).toBeVisible();
     expect(screen.getByText('#구매 전환')).toBeVisible();
-    expect(screen.getByText('#총 50만 원')).toBeVisible();
+    expect(screen.getByText('#50만 원')).toBeVisible();
     expect(screen.getByText('#1개월')).toBeVisible();
   });
 
@@ -499,7 +499,7 @@ describe('MyPage', () => {
     const user = userEvent.setup();
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
@@ -583,7 +583,7 @@ describe('MyPage', () => {
 
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
@@ -631,7 +631,7 @@ describe('MyPage', () => {
     await pasteBudget(user, dialog, '최소 예산', '200');
     await user.click(within(dialog).getByRole('button', { name: '저장하기' }));
 
-    expect(await screen.findByText('#총 200만 원~1,000만 원')).toBeVisible();
+    expect(await screen.findByText('#200만 원~1,000만 원')).toBeVisible();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/backend/api/v1/onboarding/me/tags',
       expect.objectContaining({
@@ -754,7 +754,7 @@ describe('MyPage', () => {
     const user = userEvent.setup();
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
@@ -771,7 +771,7 @@ describe('MyPage', () => {
     const user = userEvent.setup();
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
@@ -799,7 +799,7 @@ describe('MyPage', () => {
       .mockResolvedValueOnce(createOnboardingTagResponse());
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
@@ -897,6 +897,19 @@ describe('MyPage', () => {
     await waitFor(() => expectTagSaveRequested('"budgetMin":0,"budgetMax":500000'));
   });
 
+  it('keeps a saved 0 to 2,000,000 budget when saving without changes', async () => {
+    const user = userEvent.setup();
+    const tag = { ...ACTIVE_ONBOARDING_TAG, budgetMin: 0, budgetMax: 2_000_000 };
+    await renderMyPageWithTagQuery(tag, () => Promise.resolve(createOnboardingTagResponse(tag)));
+    expect(screen.getByText('#0원~200만 원')).toBeVisible();
+
+    const dialog = await openAdsConditionEditDialog(user);
+    expectBudget(dialog, 0, 200);
+    await user.click(within(dialog).getByRole('button', { name: '저장하기' }));
+
+    await waitFor(() => expectTagSaveRequested('"budgetMin":0,"budgetMax":2000000'));
+  });
+
   it.each([
     {
       campaignObjective: 'APP_INSTALL' as const,
@@ -984,7 +997,7 @@ describe('MyPage', () => {
     const user = userEvent.setup();
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
@@ -1001,7 +1014,7 @@ describe('MyPage', () => {
     const user = userEvent.setup();
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#모바일 앱', '30~40대', '앱 설치', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#모바일 앱', '30~40대', '앱 설치', '50만 원', '1개월'],
       },
     });
 
@@ -1018,7 +1031,7 @@ describe('MyPage', () => {
     const user = userEvent.setup();
     renderMyPage(true, {
       adsCondition: {
-        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '총 50만 원', '1개월'],
+        tags: ['쇼핑·커머스', '#웹 서비스', '30~40대', '구매 전환', '50만 원', '1개월'],
       },
     });
 
