@@ -3,13 +3,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import type { z } from 'zod';
 
+import { newPasswordSchema, type NewPasswordValues } from '@/features/auth/new-password';
 import { useSignupDraftStore } from '@/features/auth/signup-flow';
-import { signupPasswordSchema } from '@/pages/auth/signup-password/model/signup-password-schema';
-
-type SignupPasswordInput = z.input<typeof signupPasswordSchema>;
-type SignupPasswordOutput = z.output<typeof signupPasswordSchema>;
 
 export function useSignupPasswordForm({
   email,
@@ -24,14 +20,14 @@ export function useSignupPasswordForm({
     formState: { errors },
     handleSubmit,
     register,
-  } = useForm<SignupPasswordInput, unknown, SignupPasswordOutput>({
+  } = useForm<NewPasswordValues>({
     defaultValues: {
       password: initialPassword,
       passwordConfirmation: initialPassword,
     },
     mode: 'onSubmit',
     reValidateMode: 'onChange',
-    resolver: zodResolver(signupPasswordSchema),
+    resolver: zodResolver(newPasswordSchema),
   });
 
   const submit = handleSubmit(({ password }) => {

@@ -2,6 +2,7 @@ type AuthErrorCode =
   | 'INVALID_LOGIN_METHODS_RESPONSE'
   | 'INVALID_GOOGLE_RESPONSE'
   | 'INVALID_VERIFICATION_RESPONSE'
+  | 'INVALID_PASSWORD_RESET_RESPONSE'
   | 'INVALID_SESSION_RESPONSE';
 
 const details: Record<AuthErrorCode, { operation: string; message: string }> = {
@@ -16,6 +17,10 @@ const details: Record<AuthErrorCode, { operation: string; message: string }> = {
   INVALID_VERIFICATION_RESPONSE: {
     operation: 'send-verification-code',
     message: '인증 코드 발송 응답 형식이 올바르지 않습니다.',
+  },
+  INVALID_PASSWORD_RESET_RESPONSE: {
+    operation: 'password-reset',
+    message: '비밀번호 재설정 응답 형식이 올바르지 않습니다.',
   },
   INVALID_SESSION_RESPONSE: {
     operation: 'get-session',

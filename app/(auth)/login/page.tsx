@@ -1,5 +1,5 @@
 import { AuthEntryPage } from '@/pages/auth/auth-entry';
-import { resolveAuthReturnPath } from '@/pages/auth/auth-entry/model/resolve-auth-return-path';
+import { resolveAuthReturnPath } from '@/shared/lib/auth/auth-return-path';
 
 type LoginPageProps = {
   searchParams: Promise<{
