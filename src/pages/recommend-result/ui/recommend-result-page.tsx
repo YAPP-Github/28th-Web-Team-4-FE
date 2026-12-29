@@ -8,6 +8,7 @@ import { useVisibleContent } from '@/shared/lib/analytics/use-visible-content';
 import NumberFlow from '@number-flow/react';
 import { useReducedMotion } from 'motion/react';
 
+import { RecommendOnboardingCompletion } from '@/features/ad-onboarding/ui/recommend-onboarding-completion';
 import { useRecommendOnboardingStore } from '@/features/ad-onboarding';
 import { CHANNEL_SELECTION_LIMIT_MESSAGE } from '@/features/channel-selection';
 import { ComparisonLink } from '@/features/channel-comparison';
@@ -100,6 +101,10 @@ export function RecommendResultPage({
   );
   const serviceName = serviceNameOverride ?? onboardingServiceName;
   const [selectedChannelIds, setSelectedChannelIds] = useState<readonly string[]>([]);
+
+  if (channels.length === 0 && analyticsSource === 'recommendation') {
+    return <RecommendOnboardingCompletion ref={visibleRef} status="empty" />;
+  }
 
   const handleToggleSelection = (channelId: string): void => {
     const change = toggleComparisonChannel(selectedChannelIds, channelId);
@@ -227,7 +232,7 @@ function RecommendationResults({
 
   return (
     <>
-      <RecommendResultTutorialGate />
+      {recommendationsQuery.data.length > 0 && <RecommendResultTutorialGate />}
       <RecommendResultPage
         channels={recommendationsQuery.data}
         headerAction={
