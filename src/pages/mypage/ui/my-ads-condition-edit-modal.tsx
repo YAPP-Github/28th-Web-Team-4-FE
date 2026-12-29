@@ -331,27 +331,14 @@ function ConditionDropdownField({
 }
 
 function getAgeRangeValues(label: string): AgeRangeId[] {
-  const normalizedLabel = label.trim();
-  const presetValues = AGE_RANGE_VALUES_BY_LABEL[normalizedLabel];
-
-  if (presetValues) {
-    return [...presetValues];
-  }
-
   return [
-    ...new Set(
-      normalizedLabel.split(',').flatMap((part) => AGE_RANGE_VALUES_BY_LABEL[part.trim()] ?? []),
-    ),
+    ...new Set(label.split(',').flatMap((part) => AGE_RANGE_VALUES_BY_LABEL[part.trim()] ?? [])),
   ];
 }
 
 function formatAgeRangeValues(values: readonly AgeRangeId[]): string {
   if (values.length === 0) {
     return '선택해 주세요';
-  }
-
-  if (values.length === 2 && values.includes('THIRTIES') && values.includes('FORTIES')) {
-    return '30~40대';
   }
 
   return AGE_RANGE_OPTION_LIST.filter((option) => values.includes(option.value))

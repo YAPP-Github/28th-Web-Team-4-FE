@@ -41,7 +41,7 @@ describe('createMyAdsCondition', () => {
 
   it('maps API onboarding values to the condition card labels', () => {
     expect(createMyAdsCondition(BASE_ONBOARDING_TAG)).toEqual({
-      tags: ['쇼핑·커머스', '웹 서비스', '30~40대', '구매 전환', '50만 원~500만 원', '1개월'],
+      tags: ['쇼핑·커머스', '웹 서비스', '30대, 40대', '구매 전환', '50만 원~500만 원', '1개월'],
     });
   });
 
@@ -52,6 +52,15 @@ describe('createMyAdsCondition', () => {
         targetAgeBands: ['UNDECIDED'],
       })?.tags[2],
     ).toBe('잘 모르겠어요');
+  });
+
+  it('lists consecutive age bands separately in age order', () => {
+    expect(
+      createMyAdsCondition({
+        ...BASE_ONBOARDING_TAG,
+        targetAgeBands: ['AGE_40S', 'AGE_20S', 'AGE_30S'],
+      })?.tags[2],
+    ).toBe('20대, 30대, 40대');
   });
 
   it.each([

@@ -131,21 +131,13 @@ const PERIOD_LABELS: Record<MyOnboardingTagResponse['period'], string> = {
   GE_3M: '3개월 이상',
 };
 
-/** 최신 온보딩 태그의 연령대 목록을 마이페이지 표시 문자열로 변환한다. */
+/** 최신 온보딩 태그의 연령대 목록을 마이페이지 표시 문자열로 변환한다. 연속된 연령대도 쉼표로 나눈다. */
 function formatAgeBandLabel(ageBands: MyOnboardingTagResponse['targetAgeBands']): string {
   if (ageBands.includes('UNDECIDED')) {
     return AGE_BAND_LABELS.UNDECIDED;
   }
 
   const selectedAgeBands = new Set(ageBands);
-
-  if (
-    selectedAgeBands.size === 2 &&
-    selectedAgeBands.has('AGE_30S') &&
-    selectedAgeBands.has('AGE_40S')
-  ) {
-    return '30~40대';
-  }
 
   return AGE_BAND_ORDER.filter((ageBand) => selectedAgeBands.has(ageBand))
     .map((ageBand) => AGE_BAND_LABELS[ageBand])
