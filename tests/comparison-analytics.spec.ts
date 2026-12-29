@@ -104,55 +104,48 @@ async function outcome(page: Page, terminal = rendered, offset = 0) {
   return batch;
 }
 
-for (const entry of ['recommend', 'saved'] as const) {
-  test(`${entry} 추천 선택은 비교 시작을 중복 발생시키지 않는다`, async ({ page }) => {
-    await select(page, entry);
-    await expect
-      .poll(async () =>
-        page.evaluate(
-          () =>
-            (window as TestWindow).analyticsEvents.filter(
-              (event) => event.name === 'recommendation_compare_add',
-            ).length,
-        ),
-      )
-      .toBe(3);
-    const captured = await page.evaluate(() => (window as TestWindow).analyticsEvents);
-    expect(captured.filter((event) => event.name === 'channel_comparison_started')).toHaveLength(0);
-    expect(
-      captured
-        .filter((event) => event.name === 'recommendation_compare_add')
-        .map((event) => event.properties.selected_count),
-    ).toEqual([1, 2, 3]);
-    expect(
-      captured
-        .filter((event) => event.name === 'recommendation_compare_add')
-        .every(
-          (event) =>
-            event.properties.entry_point ===
-            (entry === 'saved' ? 'saved_result' : 'recommendation'),
-        ),
-    ).toBe(true);
-    if (entry === 'recommend') {
-      await expect
-        .poll(async () =>
-          page.evaluate(
-            () =>
-              (window as TestWindow).analyticsEvents.filter(
-                (event) => event.name === 'recommendation_view',
-              ).length,
-          ),
-        )
-        .toBe(1);
-    } else {
-      await page.waitForTimeout(800);
-      const afterExposure = await page.evaluate(() => (window as TestWindow).analyticsEvents);
-      expect(afterExposure.filter((event) => event.name === 'recommendation_view')).toHaveLength(0);
-    }
-  });
-}
+test('추천 선택은 비교 시작을 중복 발생시키지 않는다', async ({ page }) => {
+  await select(page, 'recommend');
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (window as TestWindow).analyticsEvents.filter(
+            (event) => event.name === 'recommendation_compare_add',
+          ).length,
+      ),
+    )
+    .toBe(3);
+  const captured = await page.evaluate(() => (window as TestWindow).analyticsEvents);
+  expect(captured.filter((event) => event.name === 'channel_comparison_started')).toHaveLength(0);
+  const added = captured.filter((event) => event.name === 'recommendation_compare_add');
+  expect(added.map((event) => event.properties.selected_count)).toEqual([1, 2, 3]);
+  expect(added.every((event) => event.properties.entry_point === 'recommendation')).toBe(true);
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (window as TestWindow).analyticsEvents.filter(
+            (event) => event.name === 'recommendation_view',
+          ).length,
+      ),
+    )
+    .toBe(1);
+});
 
-for (const entry of ['compare', 'recommend', 'saved'] as const) {
+test('저장된 추천은 비교 선택 없이 조회만 제공하고 신규 추천 조회로 기록하지 않는다', async ({
+  page,
+}) => {
+  await page.goto(`${origin}/recommend/saved/saved-sample`);
+  await expect(page.getByRole('button', { name: '네이버 상세 정보 열기' })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText(/추천받은 채널로 비교하기/)).toHaveCount(0);
+  await page.waitForTimeout(800);
+  const captured = await page.evaluate(() => (window as TestWindow).analyticsEvents);
+  expect(captured.filter((event) => event.name === 'recommendation_view')).toHaveLength(0);
+});
+
+for (const entry of ['compare', 'recommend'] as const) {
   test(`${entry} 첫 방문과 캐시 재방문`, async ({ page }) => {
     const requests = observeComparisons(page);
     const link = await select(page, entry);
@@ -318,7 +311,7 @@ for (const entry of ['compare', 'recommend'] as const) {
   });
 }
 
-for (const entry of ['compare', 'recommend', 'saved'] as const) {
+for (const entry of ['compare', 'recommend'] as const) {
   test(`${entry} 결과 진입 전 뒤로 가면 대기를 해제하고 새 시도로 이동한다`, async ({ page }) => {
     const link = await select(page, entry);
     // 이전 기록도 같은 문서에 두어 라우터의 전환 중단과 기존 링크의 복구를 검증한다.

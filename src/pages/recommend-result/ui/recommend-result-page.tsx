@@ -42,6 +42,8 @@ type RecommendResultPageProps = {
   headerDescription?: string;
   analyticsSource?: 'recommendation' | 'saved_result';
   analyticsViewKey?: string;
+  /** 저장된 결과처럼 조회만 하는 화면. 비교할 채널 선택과 비교하기 CTA를 제공하지 않는다. */
+  readOnly?: boolean;
 };
 
 type RecommendResultWithRecommendationsProps = {
@@ -67,6 +69,7 @@ export function RecommendResultPage({
   headerDescription,
   analyticsSource,
   analyticsViewKey,
+  readOnly = false,
 }: RecommendResultPageProps): JSX.Element {
   const { data: session } = useAuthSession();
   const authScope = session && (session.authenticated ? 'member' : 'guest');
@@ -154,25 +157,27 @@ export function RecommendResultPage({
             selectedChannelIds={selectedChannelIds}
             isGuest={isGuest}
             onOpenDetail={handleOpenDetail}
-            onToggleSelection={handleToggleSelection}
+            onToggleSelection={readOnly ? undefined : handleToggleSelection}
           />
-          <ComparisonLink
-            authScope={authScope ?? null}
-            entryPoint="recommend"
-            channelIds={selectedChannelIds}
-            onboardingId={onboardingId}
-            label={`추천받은 채널로 비교하기 (${selectedChannelIds.length}/${MAX_COMPARISON_CHANNELS})`}
-          >
-            추천받은 채널로 비교하기 (
-            <NumberFlow
-              value={selectedChannelIds.length}
-              trend={0}
-              animated={!shouldReduceMotion}
-              transformTiming={{ duration: 180, easing: NUMBER_FLOW_EASE_OUT_CUBIC }}
-              opacityTiming={{ duration: 150, easing: NUMBER_FLOW_EASE_OUT_CUBIC }}
-            />
-            /{MAX_COMPARISON_CHANNELS})
-          </ComparisonLink>
+          {!readOnly && (
+            <ComparisonLink
+              authScope={authScope ?? null}
+              entryPoint="recommend"
+              channelIds={selectedChannelIds}
+              onboardingId={onboardingId}
+              label={`추천받은 채널로 비교하기 (${selectedChannelIds.length}/${MAX_COMPARISON_CHANNELS})`}
+            >
+              추천받은 채널로 비교하기 (
+              <NumberFlow
+                value={selectedChannelIds.length}
+                trend={0}
+                animated={!shouldReduceMotion}
+                transformTiming={{ duration: 180, easing: NUMBER_FLOW_EASE_OUT_CUBIC }}
+                opacityTiming={{ duration: 150, easing: NUMBER_FLOW_EASE_OUT_CUBIC }}
+              />
+              /{MAX_COMPARISON_CHANNELS})
+            </ComparisonLink>
+          )}
         </Stack>
       </Flex>
     </VStack>
