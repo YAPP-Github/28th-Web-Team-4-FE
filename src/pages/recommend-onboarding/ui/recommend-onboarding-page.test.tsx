@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { markRecommendEntry } from '@/shared/lib/analytics/recommend-entry';
+import { OnboardingError } from '@/features/ad-onboarding/model/onboarding-error';
+import { showWarningToast } from '@/shared/ui/toast';
 import * as onboardingApi from '@/features/ad-onboarding/api/submit-recommend-onboarding';
 import * as onboardingForm from '@/features/ad-onboarding/model/use-recommend-onboarding-form';
 import { MAX_ONBOARDING_SERVICE_NAME_LENGTH } from '@/features/ad-onboarding/model/common-onboarding-options';
@@ -14,8 +16,9 @@ import { RecommendOnboardingPage } from './recommend-onboarding-page';
 const pushMock = vi.fn<(href: string) => void>();
 const scrollToMock = vi.fn<(options?: ScrollToOptions) => void>();
 
+vi.mock('@/shared/ui/toast', () => ({ showWarningToast: vi.fn<typeof showWarningToast>() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: pushMock }),
 }));
 
 vi.mock('@/shared/api/hey-api', () => ({
@@ -204,13 +207,12 @@ describe('RecommendOnboardingPage', () => {
     expect(JSON.stringify(events)).not.toContain('채소집');
   });
 
-  it('제출 실패와 재시도를 별도로 기록하고 성공한 제출만 결과 화면으로 이동한다', async () => {
+  it('최종 제출 실패는 팝업으로 알리고 다시 추천받기는 새 질문부터 시작한다', async () => {
     const capture = vi.fn<AnalyticsCapture>();
     const user = userEvent.setup();
     const submit = vi
       .spyOn(onboardingApi, 'submitRecommendOnboarding')
-      .mockRejectedValueOnce(new Error('private error'))
-      .mockResolvedValueOnce({ onboardingId: 'test-id', createdAt: '2026-01-01' });
+      .mockRejectedValueOnce(new Error('private error'));
     renderRecommendOnboardingPage(undefined, capture);
     await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
     await user.click(screen.getByRole('button', { name: '다음' }));
@@ -225,9 +227,12 @@ describe('RecommendOnboardingPage', () => {
       ),
     );
     expect(pushMock).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: '다음' }));
-    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/recommend/onboarding/test-id'));
+    expect(await screen.findByRole('dialog', { name: '일시적인 오류가 발생했어요' })).toBeVisible();
+    expect(showWarningToast).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '다시 추천받기' }));
+    expect(await screen.findByRole('textbox', { name: '서비스 이름' })).toHaveValue('');
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledOnce();
     const events = capture.mock.calls.map(([event]) => event);
     expect(events.filter((event) => event.name === 'onboarding_submit_fail')).toEqual([
       {
@@ -237,6 +242,34 @@ describe('RecommendOnboardingPage', () => {
     ]);
     expect(JSON.stringify(events)).not.toContain('private error');
   });
+
+  it.each(['file_read', 'presign', 'upload'] as const)(
+    '%s 실패는 입력과 기존 안내를 유지한다',
+    async (stage) => {
+      const user = userEvent.setup();
+      const pending =
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof onboardingApi.submitRecommendOnboarding>>
+        >();
+      const submit = vi
+        .spyOn(onboardingApi, 'submitRecommendOnboarding')
+        .mockReturnValue(pending.promise);
+      renderRecommendOnboardingPage();
+      await advanceToBudgetStep(user, '웹 서비스', '구매·결제 전환');
+      await user.click(screen.getByRole('button', { name: '다음' }));
+      await user.click(screen.getByText('1주 이하'));
+      await user.click(screen.getByRole('button', { name: '다음' }));
+      await user.click(screen.getByText('광고 운영은 처음이에요'));
+      await user.dblClick(screen.getByRole('button', { name: '다음' }));
+      expect(await screen.findByText('나에게 딱 맞는 채널을 찾는 중...')).toBeVisible();
+      expect(submit).toHaveBeenCalledOnce();
+      pending.reject(new OnboardingError(stage, new Error('file')));
+      await waitFor(() => expect(showWarningToast).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: '다음' })).toBeEnabled();
+      expect(pushMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('renders the first onboarding question', () => {
     renderRecommendOnboardingPage();

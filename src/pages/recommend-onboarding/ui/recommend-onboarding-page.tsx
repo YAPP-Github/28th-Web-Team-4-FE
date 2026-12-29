@@ -95,8 +95,9 @@ function getAnalyticsErrorCode(
 }
 
 export function RecommendOnboardingPage({
-  initialServiceName,
+  initialServiceName: prefilledName,
 }: RecommendOnboardingPageProps): JSX.Element {
+  const [initialServiceName, setInitialServiceName] = useState(prefilledName);
   const scrollContainerRef = useResetScrollOnEntry();
 
   const router = useRouter();
@@ -124,6 +125,9 @@ export function RecommendOnboardingPage({
           error_code: getAnalyticsErrorCode(error),
         },
       });
+      if (getOnboardingFailureStage(error) === 'submit') {
+        return;
+      }
       showWarningToast(getApiErrorMessage(error, '온보딩 제출 중 문제가 발생했어요.'), {
         id: 'recommend-onboarding-submit-error',
       });
@@ -141,11 +145,27 @@ export function RecommendOnboardingPage({
     return true;
   };
 
+  if (submitMutation.isError && getOnboardingFailureStage(submitMutation.error) === 'submit') {
+    return (
+      <RecommendOnboardingCompletion
+        status="error"
+        onRestart={() => {
+          if (initialServiceName) {
+            router.replace('/recommend');
+          }
+          setInitialServiceName(undefined);
+          setCurrentStep(0);
+          submitMutation.reset();
+        }}
+      />
+    );
+  }
+
   // 파일 업로드 실패 시 선택한 파일과 답변을 그대로 복원하도록 폼을 유지한다.
   const completing = submitMutation.isPending || submitMutation.isSuccess;
   return (
     <>
-      {completing && <RecommendOnboardingCompletion />}
+      {completing && <RecommendOnboardingCompletion status="loading" />}
       <Stack hidden={completing} className="min-h-0 flex-1 overflow-clip">
         <RecommendOnboardingSubHeader currentStep={currentStep} />
 
