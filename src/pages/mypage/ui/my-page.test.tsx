@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { authSessionQueryKey } from '@/features/auth/session/model/auth-session-query';
 import { CATEGORY_OPTION_LIST } from '@/features/ad-onboarding/model/common-onboarding-options';
+import type * as MyOnboardingTagModule from '@/pages/mypage/api/use-my-onboarding-tag';
 import type {
   MyOnboardingTagResponse,
   UserProfileResponse,
@@ -120,6 +121,55 @@ function renderMyPage(isLoggedIn: boolean, options: MyPageRenderOptions = {}) {
   );
 
   return { queryClient, ...renderResult };
+}
+
+/** 온보딩 태그를 실제 query cache로 읽어, 저장 응답이 화면에 반영되는 흐름을 확인한다. */
+async function renderMyPageWithTagQuery(
+  tag: MyOnboardingTagResponse,
+  saveTag: () => Promise<Response>,
+): Promise<void> {
+  const { useMyOnboardingTag } = await vi.importActual<typeof MyOnboardingTagModule>(
+    '@/pages/mypage/api/use-my-onboarding-tag',
+  );
+  onboardingTagQueryMock.mockImplementation(() => useMyOnboardingTag());
+  fetchMock.mockImplementation((input, init) => {
+    if (init?.method === 'PUT') {
+      return saveTag();
+    }
+
+    return Promise.resolve(
+      input === '/api/users/me/onboarding-tags'
+        ? createOnboardingTagResponse(tag)
+        : createProfileResponse(),
+    );
+  });
+  renderMyPage(true);
+  await screen.findByText('#쇼핑·커머스');
+}
+
+async function openAdsConditionEditDialog(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: '수정하기' }));
+
+  return screen.findByRole('dialog', { name: '내 광고 조건' });
+}
+
+async function pasteBudget(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  name: '최소 예산' | '최대 예산',
+  value: string,
+): Promise<void> {
+  const input = within(dialog).getByRole('spinbutton', { name });
+  await user.clear(input);
+  await user.paste(value);
+  await user.tab();
+}
+
+function expectBudget(dialog: HTMLElement, minBudget: number, maxBudget: number): void {
+  expect(within(dialog).getByRole('spinbutton', { name: '최소 예산' })).toHaveValue(minBudget);
+  expect(within(dialog).getByRole('spinbutton', { name: '최대 예산' })).toHaveValue(maxBudget);
 }
 
 vi.mock('@/features/auth/session/model/use-logout', () => ({
@@ -444,7 +494,7 @@ describe('MyPage', () => {
       '구매 전환',
     );
     expect(within(dialog).getByRole('combobox', { name: '집행 기간' })).toHaveTextContent('1개월');
-    expect(within(dialog).getByRole('spinbutton', { name: '최소 예산' })).toHaveValue(0);
+    expect(within(dialog).getByRole('spinbutton', { name: '최소 예산' })).toHaveValue(50);
     expect(within(dialog).getByRole('spinbutton', { name: '최대 예산' })).toHaveValue(50);
     expect(within(dialog).getByRole('slider', { name: '최소 예산 슬라이더' })).toBeVisible();
     expect(within(dialog).getByRole('slider', { name: '최대 예산 슬라이더' })).toBeVisible();
@@ -529,7 +579,7 @@ describe('MyPage', () => {
           serviceType: 'WEB',
           targetAgeBands: ['AGE_30S', 'AGE_40S'],
           campaignObjective: 'CONVERSION',
-          budgetMin: 0,
+          budgetMin: 500_000,
           budgetMax: 500_000,
           period: 'M1',
         }),
@@ -538,6 +588,142 @@ describe('MyPage', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: '내 광고 조건' })).not.toBeInTheDocument();
     });
+  });
+
+  it('shows the saved budget range and a toast right after saving', async () => {
+    const user = userEvent.setup();
+    await renderMyPageWithTagQuery(ACTIVE_ONBOARDING_TAG, () =>
+      Promise.resolve(
+        createOnboardingTagResponse({
+          ...ACTIVE_ONBOARDING_TAG,
+          budgetMin: 2_000_000,
+          budgetMax: 10_000_000,
+        }),
+      ),
+    );
+
+    const dialog = await openAdsConditionEditDialog(user);
+    await pasteBudget(user, dialog, '최대 예산', '1000');
+    await pasteBudget(user, dialog, '최소 예산', '200');
+    await user.click(within(dialog).getByRole('button', { name: '저장하기' }));
+
+    expect(await screen.findByText('#총 200만 원~1,000만 원')).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/backend/api/v1/onboarding/me/tags',
+      expect.objectContaining({
+        body: expect.stringContaining('"budgetMin":2000000,"budgetMax":10000000'),
+      }),
+    );
+    expect(showToastMock).toHaveBeenCalledExactlyOnceWith({
+      id: 'ads-condition-update-success',
+      description: '저장했어요',
+      timeout: 3000,
+      type: 'success',
+    });
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    expectBudget(await openAdsConditionEditDialog(user), 200, 1000);
+  });
+
+  it.each([
+    { label: '최소 0원', budgetMin: 0, budgetMax: 5_000_000, expected: [0, 500] },
+    { label: '최소·최대 동일', budgetMin: 5_000_000, budgetMax: 5_000_000, expected: [500, 500] },
+    { label: '모두 0원', budgetMin: 0, budgetMax: 0, expected: [0, 0] },
+  ])(
+    'opens the edit modal with the saved budget: $label',
+    async ({ budgetMin, budgetMax, expected }) => {
+      const user = userEvent.setup();
+      onboardingTagQueryMock.mockReturnValue({
+        data: { ...ACTIVE_ONBOARDING_TAG, budgetMin, budgetMax },
+      });
+      renderMyPage(true);
+
+      expectBudget(await openAdsConditionEditDialog(user), expected[0], expected[1]);
+    },
+  );
+
+  it.each(['취소', 'Escape'])('discards unsaved edits when closed with %s', async (closeBy) => {
+    const user = userEvent.setup();
+    onboardingTagQueryMock.mockReturnValue({
+      data: { ...ACTIVE_ONBOARDING_TAG, budgetMax: 5_000_000 },
+    });
+    renderMyPage(true);
+
+    const dialog = await openAdsConditionEditDialog(user);
+    await user.click(within(dialog).getByRole('combobox', { name: '업종' }));
+    await user.click(await screen.findByRole('option', { name: '게임' }));
+    await pasteBudget(user, dialog, '최소 예산', '200');
+    expectBudget(dialog, 200, 500);
+
+    if (closeBy === 'Escape') {
+      await user.keyboard('{Escape}');
+    } else {
+      await user.click(within(dialog).getByRole('button', { name: closeBy }));
+    }
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    const reopenedDialog = await openAdsConditionEditDialog(user);
+    expect(within(reopenedDialog).getByRole('combobox', { name: '업종' })).toHaveTextContent(
+      '쇼핑·커머스',
+    );
+    expectBudget(reopenedDialog, 50, 500);
+  });
+
+  it('keeps edits in progress when the reset confirmation is cancelled', async () => {
+    const user = userEvent.setup();
+    onboardingTagQueryMock.mockReturnValue({
+      data: { ...ACTIVE_ONBOARDING_TAG, budgetMax: 5_000_000 },
+    });
+    renderMyPage(true);
+
+    const dialog = await openAdsConditionEditDialog(user);
+    await pasteBudget(user, dialog, '최소 예산', '200');
+    await user.click(within(dialog).getByRole('button', { name: '새로 설정하기' }));
+    const resetDialog = await screen.findByRole('dialog', { name: '처음부터 다시 설정할까요?' });
+    await user.click(within(resetDialog).getByRole('button', { name: '취소' }));
+
+    expectBudget(await screen.findByRole('dialog', { name: '내 광고 조건' }), 200, 500);
+  });
+
+  it('keeps the edit modal open without a toast when saving fails, then clears the error', async () => {
+    const user = userEvent.setup();
+    await renderMyPageWithTagQuery({ ...ACTIVE_ONBOARDING_TAG, budgetMax: 5_000_000 }, () =>
+      Promise.resolve(new Response(null, { status: 500 })),
+    );
+
+    const dialog = await openAdsConditionEditDialog(user);
+    await pasteBudget(user, dialog, '최소 예산', '200');
+    await user.click(within(dialog).getByRole('button', { name: '저장하기' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '광고 조건을 저장하지 못했어요',
+    );
+    expectBudget(dialog, 200, 500);
+    expect(showToastMock).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    const reopenedDialog = await openAdsConditionEditDialog(user);
+    expect(within(reopenedDialog).queryByRole('alert')).not.toBeInTheDocument();
+    expectBudget(reopenedDialog, 50, 500);
+  });
+
+  it('ignores Escape while a save is pending', async () => {
+    const user = userEvent.setup();
+    const save = Promise.withResolvers<Response>();
+    await renderMyPageWithTagQuery(ACTIVE_ONBOARDING_TAG, () => save.promise);
+
+    const dialog = await openAdsConditionEditDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: '저장하기' }));
+    expect(await within(dialog).findByRole('button', { name: '저장 중...' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(dialog).toBeVisible();
+    expect(dialog).not.toHaveAttribute('data-closed');
+
+    save.resolve(createOnboardingTagResponse());
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(showToastMock).toHaveBeenCalledOnce();
   });
 
   it('opens the service type dropdown with the Figma options', async () => {

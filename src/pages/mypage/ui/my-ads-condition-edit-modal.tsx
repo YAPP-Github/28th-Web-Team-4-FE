@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type JSX, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 
 import {
@@ -25,16 +24,12 @@ import {
 } from '@/features/ad-onboarding/model/recommend-onboarding-options';
 import { isAgeRangeOptionDisabled } from '@/features/ad-onboarding/model/recommend-onboarding-rules';
 import { BudgetRangeControl } from '@/features/ad-onboarding/ui/questions/common/budget/budget-range-control';
-import type { ApiResponseMyOnboardingTagResponse } from '@/shared/api/generated/types.gen';
 import { getApiErrorMessage } from '@/shared/api/api-error';
-import { myOnboardingTagQueryKey } from '@/shared/lib/query-keys';
 import {
   AGE_RANGE_VALUES_BY_LABEL,
   DEFAULT_MY_ADS_CONDITION_EDIT_VALUES,
   type MyAdsConditionEditValues,
 } from '@/pages/mypage/model/my-ads-condition-edit';
-import { createUpdateOnboardingTagRequest } from '@/pages/mypage/lib/create-update-onboarding-tag-request';
-import { useUpdateMyOnboardingTag } from '@/pages/mypage/api/use-update-my-onboarding-tag';
 import { Button } from '@/shared/ui/button';
 import { Dropdown, type DropdownOption } from '@/shared/ui/dropdown';
 import { Flex } from '@/shared/ui/layout/flex';
@@ -58,6 +53,8 @@ const CAMPAIGN_PERIOD_OPTIONS = toDropdownOptions(
 
 type MyAdsConditionEditModalProps = {
   initialValues?: MyAdsConditionEditValues;
+  isPending: boolean;
+  error: unknown;
   onSave: (values: MyAdsConditionEditValues) => void;
   onStartOver: () => void;
 };
@@ -72,8 +69,8 @@ export function createMyAdsConditionEditValues(tags: readonly string[]): MyAdsCo
   const budgetValues = budgetTag
     ? [...budgetTag.matchAll(/([\d,]+)\s*만\s*원/g)].map((match) => match[1].replaceAll(',', ''))
     : [];
-  const minBudget =
-    budgetValues.length > 1 ? budgetValues[0] : DEFAULT_MY_ADS_CONDITION_EDIT_VALUES.minBudget;
+  // 금액이 하나인 태그는 최소·최대가 같다는 뜻이다.
+  const minBudget = budgetValues.at(0);
   const maxBudget = budgetValues.at(-1);
 
   return {
@@ -83,7 +80,7 @@ export function createMyAdsConditionEditValues(tags: readonly string[]): MyAdsCo
     adGoal:
       normalizedTags[3]?.replace('구매·결제 전환', '구매 전환') ??
       DEFAULT_MY_ADS_CONDITION_EDIT_VALUES.adGoal,
-    minBudget,
+    minBudget: minBudget ?? DEFAULT_MY_ADS_CONDITION_EDIT_VALUES.minBudget,
     maxBudget: maxBudget ?? DEFAULT_MY_ADS_CONDITION_EDIT_VALUES.maxBudget,
     campaignPeriod: normalizedTags[5]
       ? normalizeCampaignPeriodLabel(normalizedTags[5])
@@ -91,19 +88,10 @@ export function createMyAdsConditionEditValues(tags: readonly string[]): MyAdsCo
   };
 }
 
-export function createMyAdsConditionTags(values: MyAdsConditionEditValues): string[] {
-  return [
-    values.category,
-    values.serviceType,
-    values.ageRange,
-    values.adGoal,
-    `총 ${values.maxBudget}만 원`,
-    values.campaignPeriod,
-  ];
-}
-
 export function MyAdsConditionEditModal({
   initialValues = DEFAULT_MY_ADS_CONDITION_EDIT_VALUES,
+  isPending,
+  error,
   onSave,
   onStartOver,
 }: MyAdsConditionEditModalProps): JSX.Element {
@@ -111,29 +99,13 @@ export function MyAdsConditionEditModal({
     ...initialValues,
     ageRange: getAgeRangeValues(initialValues.ageRange),
   }));
-  const queryClient = useQueryClient();
-  const updateMutation = useUpdateMyOnboardingTag();
 
   const handleSave = (): void => {
-    if (updateMutation.isPending || values.ageRange.length === 0) {
+    if (isPending || values.ageRange.length === 0) {
       return;
     }
 
-    const saveValues = { ...values, ageRange: formatAgeRangeValues(values.ageRange) };
-    updateMutation.reset();
-    updateMutation.mutate(
-      { body: createUpdateOnboardingTagRequest(saveValues) },
-      {
-        onSuccess: ({ data: updatedTag }) => {
-          queryClient.setQueryData<ApiResponseMyOnboardingTagResponse>(
-            myOnboardingTagQueryKey,
-            (currentResponse) =>
-              currentResponse ? { ...currentResponse, data: updatedTag } : currentResponse,
-          );
-          onSave(saveValues);
-        },
-      },
-    );
+    onSave({ ...values, ageRange: formatAgeRangeValues(values.ageRange) });
   };
 
   const updateValue = <Key extends keyof MyAdsConditionFormValues>(
@@ -169,7 +141,7 @@ export function MyAdsConditionEditModal({
             <button
               type="button"
               onClick={onStartOver}
-              disabled={updateMutation.isPending}
+              disabled={isPending}
               className="gap-002 typo-body-sm text-text-low focus-visible:outline-sys-primary-default rounded-xxs inline-flex shrink-0 items-center underline underline-offset-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <RotateCcw aria-hidden className="size-014" strokeWidth={1.5} />
@@ -217,12 +189,9 @@ export function MyAdsConditionEditModal({
           </Stack>
         </VStack>
 
-        {updateMutation.error ? (
+        {error ? (
           <Text as="p" variant="body-sm" className="text-sys-error-default w-full" role="alert">
-            {getApiErrorMessage(
-              updateMutation.error,
-              '광고 조건을 저장하지 못했어요. 다시 시도해 주세요.',
-            )}
+            {getApiErrorMessage(error, '광고 조건을 저장하지 못했어요. 다시 시도해 주세요.')}
           </Text>
         ) : null}
 
@@ -231,7 +200,7 @@ export function MyAdsConditionEditModal({
             frame="button"
             tone="stroke"
             className="h-12 flex-1"
-            disabled={updateMutation.isPending}
+            disabled={isPending}
           >
             취소
           </Modal.CloseButton>
@@ -241,10 +210,10 @@ export function MyAdsConditionEditModal({
             size="m"
             className="h-12 flex-1"
             type="button"
-            disabled={updateMutation.isPending || values.ageRange.length === 0}
+            disabled={isPending || values.ageRange.length === 0}
             onClick={handleSave}
           >
-            {updateMutation.isPending ? '저장 중...' : '저장하기'}
+            {isPending ? '저장 중...' : '저장하기'}
           </Button>
         </Flex>
       </Modal.Popup>
