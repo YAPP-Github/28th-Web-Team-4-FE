@@ -1,85 +1,79 @@
-import type { ReactElement } from 'react';
-
+import type { GetRecommendationsResponse } from '@/shared/api/generated';
+import { getRecommendationsQueryKey } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { hasActiveAuthSession } from '@/shared/lib/auth/session-cookie';
 
 import { RecommendResultWithRecommendations } from './recommend-result-page';
 import { RecommendResultRoute } from './recommend-result-route';
 
-const { getRecommendationsOptionsMock, prefetchQueryMock } = vi.hoisted(() => ({
-  getRecommendationsOptionsMock: vi.fn<(options: unknown) => unknown>(),
-  prefetchQueryMock: vi.fn<(options: unknown) => Promise<void>>(),
+const { fetchQueryMock } = vi.hoisted(() => ({
+  fetchQueryMock: vi.fn<(options: unknown) => Promise<GetRecommendationsResponse>>(),
 }));
 
-vi.mock('@/shared/api/generated/@tanstack/react-query.gen', () => ({
-  getRecommendationsOptions: getRecommendationsOptionsMock,
-}));
+const requestHeaders = new Headers();
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(requestHeaders) }));
 vi.mock('@/shared/lib/auth/session-cookie', () => ({
   hasActiveAuthSession: vi.fn<() => Promise<boolean>>(),
 }));
 vi.mock('@/shared/lib/query-client', () => ({
-  getQueryClient: () => ({ prefetchQuery: prefetchQueryMock }),
+  getQueryClient: () => ({ fetchQuery: fetchQueryMock }),
 }));
-vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-
-  return {
-    ...actual,
-    dehydrate: () => ({ mutations: [], queries: [] }),
-  };
-});
-
 const hasActiveAuthSessionMock = vi.mocked(hasActiveAuthSession);
 
-type ResultElementProps = {
-  isGuest: boolean;
-  onboardingId: string;
-};
-
-function getResultElement(routeElement: ReactElement): ReactElement {
-  const routeProps = routeElement.props as {
-    children: ReactElement<{ children: ReactElement<ResultElementProps> }>;
-  };
-
-  return routeProps.children.props.children;
-}
+const recommendations = { success: true, data: [], code: null, error: null };
 
 describe('RecommendResultRoute', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getRecommendationsOptionsMock.mockImplementation((options) => options);
-    prefetchQueryMock.mockResolvedValue();
+    requestHeaders.set('sec-fetch-dest', 'document');
+    fetchQueryMock.mockResolvedValue(recommendations);
   });
 
   it('passes an authenticated session and the route id to the recommendation result', async () => {
     hasActiveAuthSessionMock.mockResolvedValue(true);
 
-    const routeElement = await RecommendResultRoute({
+    const resultElement = await RecommendResultRoute({
       params: Promise.resolve({ id: 'onboarding-87' }),
     });
-    const resultElement = getResultElement(routeElement);
 
     expect(resultElement.type).toBe(RecommendResultWithRecommendations);
     expect(resultElement.props).toMatchObject({
       isGuest: false,
       onboardingId: 'onboarding-87',
+      initialData: recommendations,
     });
-    expect(getRecommendationsOptionsMock).toHaveBeenCalledWith({
-      query: { onboardingId: 'onboarding-87' },
-    });
-    expect(prefetchQueryMock).toHaveBeenCalledOnce();
+    expect(fetchQueryMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        queryKey: getRecommendationsQueryKey({ query: { onboardingId: 'onboarding-87' } }),
+      }),
+    );
+  });
+
+  it('첫 조회 후 앱 내 전환에서는 서버가 중복 조회하지 않는다', async () => {
+    requestHeaders.set('sec-fetch-dest', 'empty');
+    await RecommendResultRoute({ params: Promise.resolve({ id: 'first' }) });
+    expect(fetchQueryMock).not.toHaveBeenCalled();
   });
 
   it('passes a guest session when there is no active auth session', async () => {
     hasActiveAuthSessionMock.mockResolvedValue(false);
 
-    const routeElement = await RecommendResultRoute({
+    const resultElement = await RecommendResultRoute({
       params: Promise.resolve({ id: 'onboarding-guest' }),
     });
-    const resultElement = getResultElement(routeElement);
 
     expect(resultElement.props).toMatchObject({
       isGuest: true,
       onboardingId: 'onboarding-guest',
     });
+  });
+
+  it('서버 조회 실패를 결과 데이터로 넘기지 않고 라우트 오류 경계에 전파한다', async () => {
+    const error = new Error('recommendations request failed');
+    fetchQueryMock.mockRejectedValueOnce(error);
+
+    await expect(RecommendResultRoute({ params: Promise.resolve({ id: 'first' }) })).rejects.toBe(
+      error,
+    );
+    expect(fetchQueryMock).toHaveBeenCalledOnce();
   });
 });

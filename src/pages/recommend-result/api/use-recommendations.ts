@@ -7,18 +7,14 @@ import type { GetRecommendationsResponse } from '@/shared/api/generated/types.ge
 import { mapRecommendationItemsToChannels } from '@/pages/recommend-result/model/recommended-channels';
 
 function selectRecommendationChannels(data: GetRecommendationsResponse) {
-  return mapRecommendationItemsToChannels(data.data ?? []);
+  return mapRecommendationItemsToChannels(data.data);
 }
 
-export function useRecommendations(onboardingId: string) {
-  const queryOptions = getRecommendationsOptions({
-    query: {
-      onboardingId,
-    },
-  });
-
+/** 직접 진입 시 서버 응답을 재사용하고 오류 복구 시 같은 ID로 다시 조회한다. */
+export function useRecommendations(onboardingId: string, initialData?: GetRecommendationsResponse) {
   return useSuspenseQuery({
-    ...queryOptions,
+    ...getRecommendationsOptions({ query: { onboardingId } }),
+    initialData,
     select: selectRecommendationChannels,
   });
 }

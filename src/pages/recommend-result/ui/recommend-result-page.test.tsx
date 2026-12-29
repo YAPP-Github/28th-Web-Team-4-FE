@@ -12,6 +12,7 @@ import {
   type RecommendOnboardingAnswer,
 } from '@/features/ad-onboarding';
 import type { ChannelDetailResponse, RecommendationItemResponse } from '@/shared/api/generated';
+import { getRecommendationsOptions } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { configureAnalyticsCapture, type AnalyticsCapture } from '@/shared/lib/analytics/capture';
 import { server } from '@/shared/api/mocks/server';
 import type { RecommendedChannel } from '@/pages/recommend-result/model/recommended-channels';
@@ -199,8 +200,7 @@ function createQueryClient() {
   });
 }
 
-function renderWithProviders(children: ReactNode) {
-  const queryClient = createQueryClient();
+function renderWithProviders(children: ReactNode, queryClient = createQueryClient()) {
   configureAnalyticsCapture(queryClient, capture);
 
   return render(
@@ -353,6 +353,82 @@ describe('RecommendResultPage', () => {
       },
     });
     expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['서버 응답', '온보딩 캐시'])(
+    '%s 사용 시 같은 추천을 중복 조회하지 않는다',
+    async (source) => {
+      const client = createQueryClient();
+      client.setDefaultOptions({ queries: { staleTime: 60_000 } });
+      const requested = vi.fn<() => void>();
+      const result = { success: true, data: [apiRecommendation], code: null, error: null };
+      const options = getRecommendationsOptions({
+        query: { onboardingId: RECOMMENDATION_ONBOARDING_ID },
+      });
+      server.use(
+        http.get(/\/api\/v1\/recommendations$/, () => {
+          requested();
+          return HttpResponse.json(result);
+        }),
+      );
+      if (source === '온보딩 캐시') {
+        await client.fetchQuery(options);
+      }
+      renderWithProviders(
+        <Suspense fallback="loading">
+          <RecommendResultWithRecommendations
+            isGuest={false}
+            onboardingId={RECOMMENDATION_ONBOARDING_ID}
+            initialData={source === '서버 응답' ? result : undefined}
+          />
+        </Suspense>,
+        client,
+      );
+      expect(
+        await screen.findByRole('article', { name: apiRecommendation.channelName }),
+      ).toBeVisible();
+      expect(
+        client.isFetching({
+          queryKey: options.queryKey,
+        }),
+      ).toBe(0);
+      expect(requested).toHaveBeenCalledTimes(source === '온보딩 캐시' ? 1 : 0);
+    },
+  );
+
+  it('실패 후 같은 ID로 재요청해 카드 목록을 다시 표시한다', async () => {
+    const user = userEvent.setup();
+    const requests: string[] = [];
+    server.use(
+      http.get(/\/api\/v1\/recommendations$/, ({ request }) => {
+        requests.push(new URL(request.url).searchParams.get('onboardingId') ?? '');
+        if (requests.length === 1) {
+          return HttpResponse.error();
+        }
+        if (requests.length === 2) {
+          return HttpResponse.json({ success: false, data: null }, { status: 500 });
+        }
+        return HttpResponse.json({
+          success: true,
+          data: [apiRecommendation],
+        });
+      }),
+    );
+    renderWithProviders(
+      <RecommendResultWithRecommendations
+        isGuest={false}
+        onboardingId={RECOMMENDATION_ONBOARDING_ID}
+      />,
+    );
+    for (const attempt of [1, 2]) {
+      const retry = await screen.findByRole('button', { name: '다시 시도' });
+      expect(requests).toHaveLength(attempt);
+      await user.click(retry);
+    }
+    expect(
+      await screen.findByRole('article', { name: apiRecommendation.channelName }),
+    ).toBeVisible();
+    expect(requests).toEqual(Array(3).fill(RECOMMENDATION_ONBOARDING_ID));
   });
 
   it('starts with a disabled 0/3 comparison CTA', () => {

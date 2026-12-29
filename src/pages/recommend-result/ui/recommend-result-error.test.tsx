@@ -14,9 +14,9 @@ describe('RecommendResultError', () => {
   it('reports the route error and retries recommendation loading', async () => {
     const user = userEvent.setup();
     const error = new Error('recommendation failed');
-    const unstableRetry = vi.fn<() => void>();
+    const retry = vi.fn<() => void>();
 
-    render(<RecommendResultError error={error} unstable_retry={unstableRetry} />);
+    render(<RecommendResultError error={error} retry={retry} />);
 
     expect(screen.getByText('추천 결과를 불러오지 못했어요')).toBeVisible();
     expect(captureExceptionMock).toHaveBeenCalledOnce();
@@ -30,6 +30,16 @@ describe('RecommendResultError', () => {
 
     await user.click(screen.getByRole('button', { name: '다시 시도' }));
 
-    expect(unstableRetry).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('서버에서 기록한 오류를 브라우저에서 중복 보고하지 않는다', () => {
+    const error = Object.assign(new Error('recommendations request failed'), { digest: 'server' });
+    captureExceptionMock.mockClear();
+
+    render(<RecommendResultError error={error} retry={vi.fn<() => void>()} />);
+
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeVisible();
+    expect(captureExceptionMock).not.toHaveBeenCalled();
   });
 });
