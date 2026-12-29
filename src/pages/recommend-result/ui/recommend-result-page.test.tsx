@@ -59,6 +59,7 @@ vi.mock('motion/react', async (importOriginal) => {
     ...original,
     AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
     motion: {
+      create: original.motion.create,
       div: ({
         animate: _animate,
         children,
@@ -355,6 +356,20 @@ describe('RecommendResultPage', () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])('빈 배열이면 다시 입력하기만 제공한다 (게스트 %s)', async (isGuest) => {
+    renderRecommendResultWithRecommendations([], { isGuest });
+    expect(await screen.findByText('조건에 맞는 채널이 없어요')).toBeVisible();
+    expect(screen.getByText('서비스 정보를 다시 입력해 주세요.')).toBeVisible();
+    expect(screen.getByRole('button', { name: '다시 입력하기' })).toHaveAttribute(
+      'href',
+      '/recommend',
+    );
+    expect(screen.queryByText(/딱 맞는 채널이에요/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recommend-result-tutorial-gate')).not.toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /저장|비교하기/ })).not.toBeInTheDocument();
+  });
+
   it.each(['서버 응답', '온보딩 캐시'])(
     '%s 사용 시 같은 추천을 중복 조회하지 않는다',
     async (source) => {
@@ -396,7 +411,7 @@ describe('RecommendResultPage', () => {
     },
   );
 
-  it('실패 후 같은 ID로 재요청해 카드 목록을 다시 표시한다', async () => {
+  it.each(['cards', 'empty'])('실패 후 같은 ID로 재요청해 %s 상태로 복구한다', async (outcome) => {
     const user = userEvent.setup();
     const requests: string[] = [];
     server.use(
@@ -410,7 +425,7 @@ describe('RecommendResultPage', () => {
         }
         return HttpResponse.json({
           success: true,
-          data: [apiRecommendation],
+          data: outcome === 'cards' ? [apiRecommendation] : [],
         });
       }),
     );
@@ -425,9 +440,11 @@ describe('RecommendResultPage', () => {
       expect(requests).toHaveLength(attempt);
       await user.click(retry);
     }
-    expect(
-      await screen.findByRole('article', { name: apiRecommendation.channelName }),
-    ).toBeVisible();
+    const recovered =
+      outcome === 'cards'
+        ? await screen.findByRole('article', { name: apiRecommendation.channelName })
+        : await screen.findByText('조건에 맞는 채널이 없어요');
+    expect(recovered).toBeVisible();
     expect(requests).toEqual(Array(3).fill(RECOMMENDATION_ONBOARDING_ID));
   });
 
