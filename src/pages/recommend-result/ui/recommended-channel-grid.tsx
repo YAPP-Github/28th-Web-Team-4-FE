@@ -35,7 +35,7 @@ function isRecommendedChannelLocked(isGuest: boolean, channelIndex: number): boo
 }
 
 const gridVariants = {
-  hidden: {},
+  start: {},
   show: (startDelay: number) => ({
     transition: {
       staggerChildren: 0.07,
@@ -45,12 +45,10 @@ const gridVariants = {
 };
 
 const cardVariants = {
-  hidden: {
-    opacity: 0,
+  start: {
     y: 18,
   },
   show: {
-    opacity: 1,
     y: 0,
     transition: {
       duration: 0.24,
@@ -102,7 +100,7 @@ export function RecommendedChannelGrid({
     <MotionList
       className="gap-024 grid w-full max-w-[1200px] grid-cols-1 justify-items-center sm:px-[56px] md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:px-0"
       variants={gridVariants}
-      initial="hidden"
+      initial="start"
       animate="show"
       custom={startDelay + startIndex * CARD_STAGGER_DELAY}
     >

@@ -1,3 +1,4 @@
+import { renderToString } from 'react-dom/server';
 import { useState, type JSX } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -142,6 +143,28 @@ describe('RecommendedChannelCarousel', () => {
   beforeEach(() => {
     emblaMock.reset();
     mockViewport(4);
+  });
+
+  it('클라이언트 초기화 전에도 서버가 렌더링한 첫 추천을 읽을 수 있다', () => {
+    mockViewport(4, false);
+    const html = renderToString(
+      <RecommendedChannelCarousel
+        channels={recommendedChannels}
+        selectedChannelIds={[]}
+        onOpenDetail={vi.fn<(channel: RecommendedChannel) => void>()}
+        onToggleSelection={vi.fn<(id: string) => void>()}
+      />,
+    );
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.append(container);
+    try {
+      expect(
+        within(container).getByRole('article', { name: recommendedChannels[0].name }),
+      ).toBeVisible();
+    } finally {
+      container.remove();
+    }
   });
 
   it('does not render navigation controls for four channels', () => {
