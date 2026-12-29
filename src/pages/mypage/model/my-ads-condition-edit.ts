@@ -13,7 +13,7 @@ export type MyAdsConditionEditValues = {
 export const DEFAULT_MY_ADS_CONDITION_EDIT_VALUES: MyAdsConditionEditValues = {
   category: '쇼핑·커머스',
   serviceType: '웹 서비스',
-  ageRange: '30~40대',
+  ageRange: '30대, 40대',
   adGoal: '구매 전환',
   minBudget: '0',
   maxBudget: '50',
@@ -25,7 +25,6 @@ export const AGE_RANGE_VALUES_BY_LABEL: Readonly<Record<string, readonly AgeRang
   '20대': ['TWENTIES'],
   '30대': ['THIRTIES'],
   '40대': ['FORTIES'],
-  '30~40대': ['THIRTIES', 'FORTIES'],
   '50대 이상': ['FIFTIES_AND_OVER'],
   '잘 모르겠어요': ['UNKNOWN'],
 };

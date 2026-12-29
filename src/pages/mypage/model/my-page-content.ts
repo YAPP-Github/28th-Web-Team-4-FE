@@ -131,7 +131,7 @@ const PERIOD_LABELS: Record<MyOnboardingTagResponse['period'], string> = {
   GE_3M: '3개월 이상',
 };
 
-/** 최신 온보딩 태그의 연령대 목록을 마이페이지 표시 문자열로 변환한다. */
+/** 최신 온보딩 태그의 연령대 목록을 마이페이지 표시 문자열로 변환한다. 연속된 연령대도 쉼표로 나눈다. */
 function formatAgeBandLabel(ageBands: MyOnboardingTagResponse['targetAgeBands']): string {
   if (ageBands.includes('UNDECIDED')) {
     return AGE_BAND_LABELS.UNDECIDED;
@@ -139,28 +139,23 @@ function formatAgeBandLabel(ageBands: MyOnboardingTagResponse['targetAgeBands'])
 
   const selectedAgeBands = new Set(ageBands);
 
-  if (
-    selectedAgeBands.size === 2 &&
-    selectedAgeBands.has('AGE_30S') &&
-    selectedAgeBands.has('AGE_40S')
-  ) {
-    return '30~40대';
-  }
-
   return AGE_BAND_ORDER.filter((ageBand) => selectedAgeBands.has(ageBand))
     .map((ageBand) => AGE_BAND_LABELS[ageBand])
     .join(', ');
 }
 
 function formatBudgetAmount(amount: number): string {
-  if (amount % 10_000 === 0) {
+  if (amount !== 0 && amount % 10_000 === 0) {
     return `${(amount / 10_000).toLocaleString('ko-KR')}만 원`;
   }
 
   return `${amount.toLocaleString('ko-KR')}원`;
 }
 
-/** 최신 온보딩 태그의 예산 범위를 기존 마이페이지 태그 형식으로 변환한다. */
+/**
+ * 최신 온보딩 태그의 예산 범위를 온보딩 답변과 같은 형식으로 변환한다.
+ * 광고 조건 수정 모달이 이 문자열을 다시 금액으로 읽으므로, 형식을 바꾸면 createMyAdsConditionEditValues도 함께 바꾼다.
+ */
 function formatBudgetLabel(data: MyOnboardingTagResponse): string {
   if (data.budgetMax === null) {
     return '예산 미정';
@@ -169,8 +164,8 @@ function formatBudgetLabel(data: MyOnboardingTagResponse): string {
   const minBudget = data.budgetMin ?? data.budgetMax;
 
   return minBudget === data.budgetMax
-    ? `총 ${formatBudgetAmount(data.budgetMax)}`
-    : `총 ${formatBudgetAmount(minBudget)}~${formatBudgetAmount(data.budgetMax)}`;
+    ? formatBudgetAmount(data.budgetMax)
+    : `${formatBudgetAmount(minBudget)}~${formatBudgetAmount(data.budgetMax)}`;
 }
 
 /** API 온보딩 태그 응답을 마이페이지 광고 조건 카드 데이터로 변환한다. */

@@ -36,7 +36,7 @@ describe('createUpdateOnboardingTagRequest', () => {
     const values: MyAdsConditionEditValues = {
       category: '쇼핑·커머스',
       serviceType: '웹 서비스',
-      ageRange: '30~40대',
+      ageRange: '30대, 40대',
       adGoal: '구매 전환',
       minBudget: '50',
       maxBudget: '500',
