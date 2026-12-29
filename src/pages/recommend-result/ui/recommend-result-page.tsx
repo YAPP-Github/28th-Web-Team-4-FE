@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, type JSX, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { ErrorBoundary } from 'react-error-boundary';
+import { QueryErrorResetBoundary, useQueryClient } from '@tanstack/react-query';
 import { captureAnalyticsEvent } from '@/shared/lib/analytics/capture';
 import { useVisibleContent } from '@/shared/lib/analytics/use-visible-content';
 import NumberFlow from '@number-flow/react';
@@ -22,12 +23,15 @@ import {
   recommendedChannels,
   type RecommendedChannel,
 } from '@/pages/recommend-result/model/recommended-channels';
+import type { GetRecommendationsResponse } from '@/shared/api/generated';
+import { captureBoundaryError } from '@/shared/lib/sentry/error-reporting';
 import { Flex } from '@/shared/ui/layout/flex';
 import { Stack } from '@/shared/ui/layout/stack';
 import { VStack } from '@/shared/ui/layout/v-stack';
 import { showWarningToast } from '@/shared/ui/toast';
 
 import { RecommendedChannelCarousel } from './recommended-channel-carousel';
+import { RecommendResultFailure } from './recommend-result-error';
 import { RecommendResultSaveAction } from './recommend-result-save-action';
 import { RecommendResultSubHeader } from './recommend-result-sub-header';
 import { RecommendResultTutorialGate } from './recommend-result-tutorial-gate';
@@ -49,6 +53,7 @@ type RecommendResultPageProps = {
 type RecommendResultWithRecommendationsProps = {
   isGuest: boolean;
   onboardingId: string;
+  initialData?: GetRecommendationsResponse;
 };
 
 const NUMBER_FLOW_EASE_OUT_CUBIC = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
@@ -184,12 +189,40 @@ export function RecommendResultPage({
   );
 }
 
-export function RecommendResultWithRecommendations({
+/** ID가 바뀌거나 사용자가 재시도하면 실패한 쿼리와 화면을 함께 복구한다. */
+export function RecommendResultWithRecommendations(
+  props: RecommendResultWithRecommendationsProps,
+): JSX.Element {
+  return (
+    <QueryErrorResetBoundary key={props.onboardingId}>
+      {({ reset }) => (
+        <ErrorBoundary
+          onReset={reset}
+          onError={(error) =>
+            captureBoundaryError(error, {
+              boundary: 'react-error-boundary',
+              feature: 'recommend-result',
+              operation: 'query-render',
+            })
+          }
+          fallbackRender={({ resetErrorBoundary }) => (
+            <RecommendResultFailure onRetry={resetErrorBoundary} />
+          )}
+        >
+          <RecommendationResults {...props} />
+        </ErrorBoundary>
+      )}
+    </QueryErrorResetBoundary>
+  );
+}
+
+function RecommendationResults({
   isGuest,
   onboardingId,
+  initialData,
 }: RecommendResultWithRecommendationsProps): JSX.Element {
   const serviceName = useRecommendOnboardingStore((state) => state.answer?.serviceName ?? '채소집');
-  const recommendationsQuery = useRecommendations(onboardingId);
+  const recommendationsQuery = useRecommendations(onboardingId, initialData);
   const [activeOnboardingId, setActiveOnboardingId] = useState(onboardingId);
 
   return (
