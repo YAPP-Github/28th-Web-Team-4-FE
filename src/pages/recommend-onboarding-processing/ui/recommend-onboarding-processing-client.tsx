@@ -1,5 +1,6 @@
 'use client';
 
+import type { JSX } from 'react';
 import dynamic from 'next/dynamic';
 
 import { RecommendOnboardingCompletion } from '@/features/ad-onboarding/ui/recommend-onboarding-completion';
@@ -12,6 +13,10 @@ export const RecommendOnboardingProcessingClient = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <RecommendOnboardingCompletion />,
+    loading: () => <RecommendOnboardingCompletion status="loading" />,
   },
 );
+
+export function RecommendOnboardingProcessingError(): JSX.Element {
+  return <RecommendOnboardingCompletion status="error" />;
+}
